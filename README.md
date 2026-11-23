@@ -1,14 +1,14 @@
-# Taher Farg — AI Engineer Portfolio
+# Dhruv Goel — AI & GenAI Engineer Portfolio
 
-Interactive portfolio for Taher Farg Ibrahim, an AI Engineer and Full-Stack AI Developer based in Dubai.
+Interactive portfolio for Dhruv Goel, an AI/GenAI Engineer currently serving as Analyst (AI Engineer) at KPMG, with 2+ years of hands-on experience building enterprise AI, multilingual RAG, NL-to-SQL agents, and relationship knowledge graphs.
 
 ## Highlights
 
-- Production AI and SaaS project archive
-- Skills, experience, certifications, and achievements
+- Production AI & Agentic system archive (KPMG, Scuba.ai, Nebula9.ai)
+- Skills, professional experience, and technical leadership
 - GSAP and Framer Motion animations
 - Responsive layouts and HLS video backgrounds
-- Direct WhatsApp and email contact actions
+- Direct WhatsApp, email, and social links
 
 ## Stack
 

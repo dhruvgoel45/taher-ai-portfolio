@@ -10,44 +10,147 @@ gsap.registerPlugin(ScrollTrigger);
 const VIDEO_SRC = "https://stream.mux.com/Aa02T7oM1wH5Mk5EEVDYhbZ1ChcdhRsS2m1NYyx4Ua1g.m3u8";
 
 const projects = [
-  { title: "AutoExport AI ERP / AutoSphere", type: "Automotive SaaS ERP", description: "White-label, multi-tenant ERP for vehicle trading groups with inventory, CRM, quotations, finance, documents, reports, and permission-aware AI workflows.", tags: ["Next.js", "TypeScript", "Supabase", "PostgreSQL", "RLS", "AI Automation"], image: "/assets/project-autosphere.png" },
-  { title: "AI SmartChoice", type: "AI Affiliate SaaS", description: "High-performance bilingual affiliate platform that scrapes Amazon products and uses AI to generate objective verdicts, review summaries, pros, cons, scores, price insights, and social content.", tags: ["Next.js 14", "TypeScript", "Supabase", "Ollama", "Python Scraping", "i18n"], image: "/assets/project-ai-smartchoice.png" },
-  { title: "Local AI Desktop Assistant", type: "Private Agentic AI", description: "Voice-activated local assistant with 100+ tools for PC control, file management, reminders, OCR screen reading, and safe system automation.", tags: ["Python", "LangChain", "Ollama", "Docker", "PyAutoGUI", "Speech"], image: "/assets/project-desktop-assistant.png" },
-  { title: "Enterprise RAG Support Chatbot", type: "Customer Support AI", description: "Production-ready RAG chatbot built on 768K+ support records with semantic search, source context, streaming, feedback, and multi-turn memory.", tags: ["Python", "LangChain", "ChromaDB", "Ollama", "Gradio", "Docker"], image: "/assets/project-rag-chatbot.png" },
-  { title: "Gemini Subagents", type: "Open-source Agent Orchestration", description: "Manager-and-workers orchestration skill for building higher-quality websites faster. A manager agent owns design direction and review while Gemini workers generate implementation in parallel.", tags: ["Claude Code", "Gemini CLI", "Antigravity", "Multi-agent", "Open Source"], image: "/assets/project-gemini-subagents.png", url: "https://github.com/taherfarg/claude-antigravity-subagents" },
-  { title: "Arabic Legal Document OCR", type: "Document Intelligence", description: "GPU-enabled OCR pipeline for scanned Arabic legal documents with PDF batching, bilingual prompts, preprocessing, and ordered text extraction.", tags: ["Python", "PyTorch", "CUDA", "Gemma 3", "OCR", "PDF Processing"], image: "/assets/project-arabic-ocr.png" },
-  { title: "Traffic Speed & Violation System", type: "Real-time Computer Vision", description: "Vehicle detection, tracking, perspective-based speed estimation, traffic analytics, and automated violation capture.", tags: ["Python", "YOLOv8", "OpenCV", "ByteTrack", "Flask"], image: "/assets/project-traffic-vision.png" },
-  { title: "NeurAI Brain Tumor Detection", type: "Healthcare AI", description: "Web-based MRI classification system for Glioma, Meningioma, and Pituitary tumors with visual predictions and confidence scores.", tags: ["TensorFlow", "Deep Learning", "Flask", "Medical Imaging"], image: "/assets/project-neurai.png" },
+  {
+    title: "SQL-Aware AI HR Chatbot & NL-to-SQL Agent",
+    type: "Enterprise HR Automation",
+    description: "Enterprise HR chatbot powered by a Natural Language to SQL agent (OpenAI, LangChain, FastAPI, React, Redis, MongoDB), allowing employees to query enterprise data conversationally; features include task management, automated query handling, policy access, and an intelligent QA system.",
+    tags: ["OpenAI", "LangChain", "FastAPI", "React", "Redis", "MongoDB", "NL-to-SQL"],
+    image: "/assets/project-rag-chatbot.png",
+  },
+  {
+    title: "AI-Driven Professional Relationship Graph Engine",
+    type: "Graph AI & Knowledge Modeling",
+    description: "Core relationship intelligence engine at Scuba.ai that maps and visualizes professional connection networks by ingesting multi-platform connection data from LinkedIn, Google Workspace, and Microsoft Graph (email, calendar, and events).",
+    tags: ["Neo4j", "PostgreSQL", "LangGraph", "FastAPI", "React", "OpenAI", "Redis"],
+    image: "/assets/project-autosphere.png",
+  },
+  {
+    title: "Multilingual Enterprise RAG & Voice AI Solutions",
+    type: "Enterprise Conversational AI",
+    description: "Secure, data-aware multilingual RAG chatbot workflows and voice-based AI solutions built for enterprise use cases at KPMG to significantly enhance accessibility and conversational intelligence for end users.",
+    tags: ["Python", "LangChain", "FastAPI", "React", "OpenAI", "Redis", "MongoDB", "Voice AI"],
+    image: "/assets/project-desktop-assistant.png",
+  },
+  {
+    title: "Autonomous Tech Stack Intelligence Agent",
+    type: "Agentic AI Workflow",
+    description: "Autonomous agentic workflow tool designed to analyze and extract company technology stacks using intelligent web extraction, with structured multi-turn conversation and query history persisted in PostgreSQL.",
+    tags: ["LangChain", "FastAPI", "PostgreSQL", "Firecrawl", "Streamlit", "Agentic AI"],
+    image: "/assets/project-gemini-subagents.png",
+  },
+  {
+    title: "High-Throughput Lead Generation & Scraping Pipeline",
+    type: "AI Lead Intelligence",
+    description: "End-to-end automated prospect identification engine engineered with LangChain, web scraping pipelines, and SQL-based processes for high-speed extraction, paired with an interactive Streamlit exploration frontend.",
+    tags: ["Python", "LangChain", "Firecrawl", "SQL Pipelines", "Streamlit", "Data Scraping"],
+    image: "/assets/project-ai-smartchoice.png",
+  },
+  {
+    title: "Scuba.ai Platform & Business Operations Agent",
+    type: "Full-Stack AI Platform",
+    description: "Full-stack application and agentic AI workflows integrating autonomous AI into everyday business operations, accompanied by PostgreSQL and Neo4j data modeling for a successful commercial product launch.",
+    tags: ["React", "FastAPI", "LangGraph", "Docker", "Neo4j", "PostgreSQL", "OpenAI"],
+    image: "/assets/project-arabic-ocr.png",
+  },
 ];
 
 const skillGroups = [
-  { title: "AI & Machine Learning", skills: ["Machine Learning", "Deep Learning", "Computer Vision", "NLP", "Transformers", "LLMs", "RAG", "OCR", "Prompt Engineering"] },
-  { title: "Frameworks & GenAI", skills: ["PyTorch", "TensorFlow", "Scikit-learn", "Hugging Face", "LangChain", "LangGraph", "OpenAI API", "Ollama", "ChromaDB"] },
-  { title: "Backend & Product", skills: ["Python", "FastAPI", "Flask", "Pydantic", "Node.js", "TypeScript", "React", "Next.js", "REST APIs", "Streamlit", "Gradio"] },
-  { title: "Data & Storage", skills: ["PostgreSQL", "Supabase", "MySQL", "SQL", "Pandas", "NumPy", "Embeddings", "Supabase Auth", "RLS", "Cloud Storage"] },
-  { title: "Cloud & MLOps", skills: ["AWS", "Azure", "GCP", "Azure AI", "Azure ML", "Docker", "Kubernetes", "MLflow", "CI/CD", "Model Serving", "Monitoring"] },
-  { title: "Automation & Tools", skills: ["n8n", "Git", "Linux", "Power BI", "Jupyter", "Playwright", "Vitest", "Logging", "Testing", "API Deployment"] },
+  {
+    title: "AI & GenAI Frameworks",
+    skills: ["LangChain", "LangGraph", "FastAPI", "Streamlit", "OpenAI APIs", "RAG Pipelines", "Agentic AI Workflows", "Natural Language to SQL", "Multilingual Voice AI", "Firecrawl"],
+  },
+  {
+    title: "Languages & Full Stack",
+    skills: ["Python", "JavaScript", "SQL", "React.js", "Node.js", "MERN Stack", "REST APIs", "Tailwind CSS", "HTML5", "Modern ES6+"],
+  },
+  {
+    title: "Data, Graphs & Cloud",
+    skills: ["PostgreSQL", "Neo4j", "MongoDB", "Redis", "Docker", "Knowledge Graphs", "SQL Data Pipelines", "Graph Modeling", "Cloud Computing"],
+  },
+  {
+    title: "Data & Enterprise Integrations",
+    skills: ["Web Scraping", "LinkedIn API", "Google Workspace APIs", "Microsoft Graph API", "Email & Calendar Sync", "Structured Extraction"],
+  },
+  {
+    title: "Core Concepts & Architecture",
+    skills: ["Generative AI", "LLM Applications", "Conversational AI", "AI Agents", "HR Automation", "Relationship Graph Modelling", "Machine Learning", "Deep Learning", "System Design"],
+  },
+  {
+    title: "Leadership & Delivery",
+    skills: ["President of Tech Society", "Technical Screening & Hiring", "Digital Transformation", "Product Launch", "Agile Engineering", "End-to-End AI Solutions"],
+  },
 ];
 
 const experience = [
-  { role: "AI Engineer & Full-Stack Developer", company: "Pollux Motors", location: "Dubai, UAE", date: "Apr 2025 — Present", points: ["Build and maintain production systems for automotive import/export operations, including the website, vehicle listings, APIs, and internal tools.", "Designed an AI customer-support chatbot connected to internal vehicle data for availability, specifications, and booking questions.", "Automated lead collection, qualification, follow-up, and booking workflows with n8n, Google Sheets, Gmail, and internal integrations.", "Developed face-recognition and QR attendance tooling plus AI-assisted vehicle marketing workflows."] },
-  { role: "AI Engineer Intern", company: "Information Technology Institute (ITI)", location: "Fayoum, Egypt", date: "Sep 2023 — Nov 2023", points: ["Built machine learning and deep learning models for classification and prediction using real-world datasets.", "Worked across preprocessing, feature engineering, model evaluation, visualization, medical image classification, and object detection.", "Presented practical AI demos covering model training, evaluation, and deployment fundamentals."] },
+  {
+    role: "Analyst (AI Engineer)",
+    company: "KPMG",
+    location: "India",
+    date: "Sept 2025 — Present (1.3 years)",
+    points: [
+      "Built multilingual RAG-based chatbot workflows using Python and LangChain to support secure, data-aware conversational AI for enterprise operations.",
+      "Developed voice-based AI solutions supporting multiple languages to improve accessibility for diverse end users.",
+      "Contributed to a full website revamp in React alongside the core engineering team as part of a large-scale digital transformation project.",
+      "Conducted technical profile screening and evaluated candidate qualifications to support strategic hiring for the AI engineering unit.",
+    ],
+  },
+  {
+    role: "Platform Engineer",
+    company: "Scuba.ai",
+    location: "India",
+    date: "March 2025 — July 2025 (5 months)",
+    points: [
+      "Built agentic AI workflows as part of the core engineering team to integrate autonomous AI capabilities into everyday business operations.",
+      "Contributed to the core product's AI-driven relationship graph engine, mapping and visualizing professional connections by ingesting multi-platform data from LinkedIn, Google, and Microsoft integrations (email, calendar, and events).",
+      "Used advanced web scraping techniques to construct high-quality structured datasets for downstream AI applications.",
+      "Developed a full-stack application using React, FastAPI, LangGraph, and OpenAI to support business operations.",
+      "Supported a product launch and led a full website revamp, working with PostgreSQL and Neo4j for data modeling and storage.",
+    ],
+  },
+  {
+    role: "GenAI Machine Learning Engineer",
+    company: "Nebula9.ai",
+    location: "India",
+    date: "Oct 2024 — Feb 2025 (5 months)",
+    points: [
+      "Developed an SQL-aware AI HR Chatbot using a Natural Language to SQL agent (OpenAI, LangChain, FastAPI, React, Redis, MongoDB), enabling employees to query enterprise data conversationally.",
+      "Engineered AI-driven lead-generation automation pipelines using LangChain and Firecrawl for efficient prospect identification.",
+      "Designed an agentic workflow tool to analyze company tech stacks, with conversation history persistently stored in PostgreSQL.",
+      "Built an interactive Streamlit-based frontend for exploratory analysis of scraped and processed datasets.",
+      "Implemented a conversational chat interface allowing employees to seamlessly interact with internal HR workflows, policy queries, and task management.",
+    ],
+  },
 ];
 
-const certifications = [
-  "IBM Data Science Professional Certificate — IBM / Coursera",
-  "DeepLearning.AI TensorFlow Developer — DeepLearning.AI",
-  "Machine Learning Specialization — DeepLearning.AI & Stanford University",
-  "Deep Learning Specialization — DeepLearning.AI",
+const educationData = [
+  {
+    institution: "BML Munjal University",
+    degree: "Bachelor of Technology in Computer Science, Minor in Entrepreneurship",
+    date: "Graduated July 2025 · CGPA: 7.53",
+    details: "Relevant Coursework: Cloud Computing, Operating Systems, Database Management Systems, Machine Learning, Human Computer Interaction.",
+  },
+  {
+    institution: "Modern School, Barakhamba Road",
+    degree: "Higher Secondary School Certificate (Class XII)",
+    date: "Completed April 2021 · Percentage: 91%",
+    details: "Strong foundation in Mathematics, Computer Science, and Physics.",
+  },
+];
+
+const leadershipPoints = [
+  "Served as President of college technical society, leading technical workshops, national hackathons, and developer bootcamps.",
+  "Delivered end-to-end production AI solutions across enterprise, hospitality, and lead-generation domains at KPMG, Scuba.ai, and Nebula9.ai.",
+  "Led technical profile screening and evaluated candidate qualifications to support strategic hiring for KPMG's AI engineering team.",
+  "Bilingual proficiency: English (Professional working proficiency) and Hindi (Native).",
 ];
 
 const explorations = [
-  { src: "/assets/ai-agent.svg", title: "Agentic AI Systems" },
-  { src: "/assets/rag-system.svg", title: "Enterprise RAG" },
-  { src: "/assets/computer-vision.svg", title: "Computer Vision" },
-  { src: "/assets/document-ocr.svg", title: "Document OCR" },
-  { src: "/assets/mlops-cloud.svg", title: "Cloud & MLOps" },
-  { src: "/assets/automation-erp.svg", title: "Business Automation" },
+  { src: "/assets/ai-agent.svg", title: "Agentic AI Workflows" },
+  { src: "/assets/rag-system.svg", title: "Enterprise RAG & Voice" },
+  { src: "/assets/computer-vision.svg", title: "Natural Language to SQL" },
+  { src: "/assets/document-ocr.svg", title: "Relationship Graph Engines" },
+  { src: "/assets/mlops-cloud.svg", title: "Cloud & Data Stack" },
+  { src: "/assets/automation-erp.svg", title: "Lead Intelligence Automation" },
 ];
 
 function VideoBackground({ flipped = false }: { flipped?: boolean }) {
@@ -71,7 +174,7 @@ function VideoBackground({ flipped = false }: { flipped?: boolean }) {
 
 function LoadingScreen({ onComplete }: { onComplete: () => void }) {
   const [count, setCount] = useState(0);
-  const words = ["Build", "Deploy", "Automate"];
+  const words = ["Architect", "Orchestrate", "Deploy"];
   useEffect(() => {
     const start = performance.now();
     let id = 0;
@@ -86,7 +189,7 @@ function LoadingScreen({ onComplete }: { onComplete: () => void }) {
   }, [onComplete]);
   return (
     <motion.div exit={{ opacity: 0, transition: { duration: .65 } }} className="fixed inset-0 z-[9999] bg-bg">
-      <motion.p initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} className="absolute left-6 top-6 text-[10px] uppercase tracking-[.35em] text-muted md:left-10 md:top-10">Portfolio / 2026</motion.p>
+      <motion.p initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} className="absolute left-6 top-6 text-[10px] uppercase tracking-[.35em] text-muted md:left-10 md:top-10">Dhruv Goel / Portfolio</motion.p>
       <div className="absolute inset-0 grid place-items-center overflow-hidden">
         <AnimatePresence mode="wait">
           <motion.span key={Math.min(2, Math.floor(count / 34))} initial={{ opacity: 0, y: 20 }} animate={{ opacity: .8, y: 0 }} exit={{ opacity: 0, y: -20 }} className="font-display text-5xl italic md:text-7xl lg:text-8xl">
@@ -133,20 +236,20 @@ function Navbar() {
     <nav className="fixed inset-x-0 top-0 z-50 px-3 pt-3 md:pt-6">
       <div className={`mx-auto hidden w-fit items-center gap-1 rounded-full border border-white/10 bg-surface/80 p-2 backdrop-blur-xl transition-shadow md:flex ${scrolled ? "shadow-xl shadow-black/40" : ""}`}>
         <button onClick={() => go("#home")} aria-label="Home" className="group grid h-9 w-9 place-items-center rounded-full accent-gradient">
-          <span className="grid h-[34px] w-[34px] place-items-center rounded-full bg-bg font-display text-sm italic transition-transform group-hover:scale-90">TF</span>
+          <span className="grid h-[34px] w-[34px] place-items-center rounded-full bg-bg font-display text-sm italic transition-transform group-hover:scale-90">DG</span>
         </button>
         <span className="mx-1 h-5 w-px bg-stroke" />
         {links.map((link) => <button key={link.id} onClick={() => go(`#${link.id}`)} className={`rounded-full px-3 py-2 text-xs transition lg:px-4 ${active === link.id ? "bg-stroke/70 text-text-primary" : "text-muted hover:bg-stroke/60 hover:text-text-primary"}`}>{link.label}</button>)}
         <span className="mx-1 h-5 w-px bg-stroke" />
-        <a href="https://wa.me/971547224740" target="_blank" rel="noreferrer" className="gradient-border rounded-full bg-surface px-3 py-2 text-xs sm:px-4">WhatsApp <ArrowUpRight className="ml-1 inline h-3 w-3" /></a>
+        <a href="https://wa.me/917838531201" target="_blank" rel="noreferrer" className="gradient-border rounded-full bg-surface px-3 py-2 text-xs sm:px-4">WhatsApp <ArrowUpRight className="ml-1 inline h-3 w-3" /></a>
       </div>
       <div className={`relative mx-auto flex max-w-md items-center justify-between rounded-full border border-white/10 bg-surface/85 p-2 pl-2.5 backdrop-blur-xl transition-shadow md:hidden ${scrolled ? "shadow-xl shadow-black/40" : ""}`}>
         <button onClick={() => go("#home")} aria-label="Home" className="group grid h-10 w-10 place-items-center rounded-full accent-gradient">
-          <span className="grid h-[38px] w-[38px] place-items-center rounded-full bg-bg font-display text-sm italic transition-transform group-active:scale-90">TF</span>
+          <span className="grid h-[38px] w-[38px] place-items-center rounded-full bg-bg font-display text-sm italic transition-transform group-active:scale-90">DG</span>
         </button>
         <button onClick={() => go(`#${active}`)} className="rounded-full px-3 py-2 text-[10px] uppercase tracking-[.2em] text-muted">{links.find((link) => link.id === active)?.label}</button>
         <div className="flex items-center gap-1.5">
-          <a aria-label="Chat on WhatsApp" href="https://wa.me/971547224740" target="_blank" rel="noreferrer" className="grid h-10 w-10 place-items-center rounded-full border border-stroke bg-bg text-text-primary"><ArrowUpRight className="h-4 w-4" /></a>
+          <a aria-label="Chat on WhatsApp" href="https://wa.me/917838531201" target="_blank" rel="noreferrer" className="grid h-10 w-10 place-items-center rounded-full border border-stroke bg-bg text-text-primary"><ArrowUpRight className="h-4 w-4" /></a>
           <button onClick={() => setMenuOpen((open) => !open)} aria-label={menuOpen ? "Close menu" : "Open menu"} aria-expanded={menuOpen} className="grid h-10 w-10 place-items-center rounded-full border border-stroke bg-bg text-text-primary">
             <AnimatePresence mode="wait" initial={false}>{menuOpen ? <motion.span key="close" initial={{ opacity: 0, rotate: -90 }} animate={{ opacity: 1, rotate: 0 }} exit={{ opacity: 0, rotate: 90 }}><X className="h-4 w-4" /></motion.span> : <motion.span key="menu" initial={{ opacity: 0, rotate: 90 }} animate={{ opacity: 1, rotate: 0 }} exit={{ opacity: 0, rotate: -90 }}><Menu className="h-4 w-4" /></motion.span>}</AnimatePresence>
           </button>
@@ -158,7 +261,7 @@ function Navbar() {
             <div className="grid grid-cols-2 gap-2">
               {links.map((link, i) => <motion.button initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * .035 }} key={link.id} onClick={() => go(`#${link.id}`)} className={`flex items-center justify-between rounded-2xl border px-4 py-4 text-left text-sm transition ${active === link.id ? "border-[#89aacc]/40 bg-[#102136] text-text-primary" : "border-stroke bg-bg/60 text-muted"}`}><span>{link.label}</span><span className="font-display text-lg italic">{String(i + 1).padStart(2, "0")}</span></motion.button>)}
             </div>
-            <a href="https://wa.me/971547224740" target="_blank" rel="noreferrer" className="accent-gradient mt-2 flex items-center justify-between rounded-2xl px-5 py-4 text-sm text-bg"><span>Start a WhatsApp conversation</span><ArrowUpRight className="h-4 w-4" /></a>
+            <a href="https://wa.me/917838531201" target="_blank" rel="noreferrer" className="accent-gradient mt-2 flex items-center justify-between rounded-2xl px-5 py-4 text-sm text-bg"><span>Start a WhatsApp conversation</span><ArrowUpRight className="h-4 w-4" /></a>
           </motion.div>
         )}
       </AnimatePresence>
@@ -168,9 +271,7 @@ function Navbar() {
 
 function Hero({ ready }: { ready: boolean }) {
   const sectionRef = useRef<HTMLElement>(null);
-  // All three stay in the DOM and only the highlight moves, so a crawler always
-  // reads every role and the snippet can't land on a half-rendered one.
-  const roles = ["LLM Builder", "CV Developer", "MLOps Engineer"];
+  const roles = ["AI & GenAI Engineer", "Analyst (AI) @ KPMG", "Agentic Systems Builder"];
   const [role, setRole] = useState(0);
   useEffect(() => {
     const timer = setInterval(() => setRole((r) => (r + 1) % roles.length), 2000);
@@ -192,20 +293,18 @@ function Hero({ ready }: { ready: boolean }) {
       <div className="absolute inset-x-0 bottom-0 h-64 bg-gradient-to-t from-bg via-bg/40 to-transparent" />
       <div className="noise pointer-events-none absolute inset-0" />
       <div className="relative z-10 flex flex-col items-center pt-16">
-        <p className="blur-in mb-8 text-[10px] uppercase tracking-[.4em] text-white/55">Production AI · Dubai</p>
-        <h1 className="name-reveal mb-6 font-display text-6xl italic leading-[.84] tracking-[-.04em] md:text-8xl lg:text-[8rem]">Taher Farg<span className="sr-only"> — AI Engineer &amp; Full-Stack AI Developer in Dubai</span></h1>
-        {/* Identity line stays static — a rotating role is whatever a crawler happens to snapshot,
-            and it became the Google snippet. The other roles sit on their own line instead. */}
-        <p className="blur-in mb-4 text-sm text-white/70 md:text-base">An <span className="inline-block font-display text-xl italic text-white md:text-2xl">AI Engineer</span> based in Dubai.</p>
+        <p className="blur-in mb-8 text-[10px] uppercase tracking-[.4em] text-white/55">AI &amp; GenAI Engineering · India</p>
+        <h1 className="name-reveal mb-6 font-display text-6xl italic leading-[.84] tracking-[-.04em] md:text-8xl lg:text-[8rem]">Dhruv Goel<span className="sr-only"> — AI &amp; GenAI Engineer at KPMG</span></h1>
+        <p className="blur-in mb-4 text-sm text-white/70 md:text-base">Analyst (AI Engineer) at <span className="inline-block font-display text-xl italic text-white md:text-2xl">KPMG</span></p>
         <p className="blur-in mb-6 max-w-xs text-[10px] uppercase leading-5 tracking-[.25em] sm:max-w-none">
           {roles.map((r, i) => (
             <span key={r} className={`transition-colors duration-700 ${i === role ? "text-white" : "text-white/35"}`}>{i > 0 ? " · " : ""}{r}</span>
           ))}
         </p>
-        <p className="blur-in mb-10 max-w-xl text-sm leading-7 text-white/55 md:text-base">I turn business problems into deployable AI products across LLM applications, computer vision, OCR, and intelligent automation.</p>
+        <p className="blur-in mb-10 max-w-xl text-sm leading-7 text-white/55 md:text-base">I architect and ship full-stack AI products across multilingual RAG pipelines, Natural Language to SQL agents, relationship knowledge graphs, and agentic workflows.</p>
         <div className="blur-in flex w-full max-w-sm flex-col gap-3 sm:w-auto sm:max-w-none sm:flex-row">
-          <a href="#work" className="gradient-border rounded-full bg-text-primary px-7 py-3.5 text-sm text-bg transition duration-300 hover:scale-105 hover:bg-bg hover:text-text-primary">See works <ArrowDownRight className="ml-2 inline h-4 w-4" /></a>
-          <a href="https://wa.me/971547224740" target="_blank" rel="noreferrer" className="gradient-border rounded-full bg-bg/80 px-7 py-3.5 text-sm ring-1 ring-stroke transition duration-300 hover:scale-105">WhatsApp me</a>
+          <a href="#work" className="gradient-border rounded-full bg-text-primary px-7 py-3.5 text-sm text-bg transition duration-300 hover:scale-105 hover:bg-bg hover:text-text-primary">See projects <ArrowDownRight className="ml-2 inline h-4 w-4" /></a>
+          <a href="https://wa.me/917838531201" target="_blank" rel="noreferrer" className="gradient-border rounded-full bg-bg/80 px-7 py-3.5 text-sm ring-1 ring-stroke transition duration-300 hover:scale-105">WhatsApp me</a>
         </div>
       </div>
       <div className="absolute bottom-7 left-1/2 z-10 flex -translate-x-1/2 flex-col items-center gap-3 text-[9px] uppercase tracking-[.3em] text-white/45">
@@ -243,11 +342,11 @@ function About() {
           <div className="about-glow accent-gradient absolute -inset-3 rotate-[-3deg] rounded-[36px] opacity-35 blur-xl" />
           <div className="relative overflow-hidden rounded-[32px] border border-white/15 bg-surface p-2 shadow-2xl shadow-black/50 transition duration-500 hover:rotate-2 hover:scale-[1.015]">
             <div className="relative aspect-[3/4] overflow-hidden rounded-[26px]">
-              <img src="/assets/taher-farg.webp" srcSet="/assets/taher-farg.webp 868w, /taher-farg-portrait.jpg 1200w" sizes="(min-width: 768px) 420px, 100vw" width={868} height={1280} fetchPriority="high" alt="Taher Farg Ibrahim, AI Engineer and Full-Stack AI Developer based in Dubai" className="about-photo h-[112%] w-full object-cover object-[50%_25%] transition duration-700 hover:scale-[1.08]" />
+              <img src="/assets/dhruv-goel.webp" srcSet="/assets/dhruv-goel.webp 864w, /dhruv-goel-portrait.jpg 864w" sizes="(min-width: 768px) 420px, 100vw" width={864} height={1149} fetchPriority="high" alt="Dhruv Goel, AI & GenAI Engineer at KPMG" className="about-photo h-[112%] w-full object-cover object-[50%_20%] transition duration-700 hover:scale-[1.08]" />
               <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
               <div className="absolute inset-x-5 bottom-5 flex items-end justify-between gap-4">
-                <div><p className="font-display text-2xl italic">Taher Farg</p><p className="mt-1 text-[9px] uppercase tracking-[.24em] text-white/55">AI Engineer · Dubai</p></div>
-                <span className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-black/40 backdrop-blur-md"><span className="h-2 w-2 rounded-full bg-emerald-400" /></span>
+                <div><p className="font-display text-2xl italic">Dhruv Goel</p><p className="mt-1 text-[9px] uppercase tracking-[.24em] text-white/55">Analyst (AI) · KPMG</p></div>
+                <span className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-black/40 backdrop-blur-md" title="Available for opportunities"><span className="h-2 w-2 rounded-full bg-emerald-400" /></span>
               </div>
             </div>
           </div>
@@ -255,14 +354,14 @@ function About() {
         <div className="about-copy">
           <div className="mb-5 flex items-center gap-3"><span className="h-px w-8 bg-stroke" /><span className="text-[10px] uppercase tracking-[.35em] text-muted">About me</span></div>
           <h2 className="mb-7 text-5xl font-light tracking-[-.05em] md:text-7xl">Engineering AI that <span className="font-display italic">ships.</span></h2>
-          <p className="mb-5 text-sm leading-7 text-muted md:text-base">I am an AI Engineer and Full-Stack AI Developer based in Dubai, specialized in building production systems across LLM applications, RAG chatbots, computer vision, OCR, and business automation.</p>
-          <p className="mb-8 text-sm leading-7 text-muted md:text-base">I combine AI engineering with product development, cloud deployment, APIs, databases, testing, logging, and monitoring to turn business challenges into reliable tools people can actually use.</p>
+          <p className="mb-5 text-sm leading-7 text-muted md:text-base">A results-driven AI/GenAI Engineer currently serving as Analyst (AI Engineer) at KPMG, with over 2 years of hands-on professional experience delivering end-to-end AI solutions across enterprise, hospitality, and lead-generation domains.</p>
+          <p className="mb-8 text-sm leading-7 text-muted md:text-base">Demonstrated expertise in building multilingual RAG-based chatbots, SQL-aware HR automation systems with Natural Language to SQL agents, AI-driven relationship graph engines ingesting multi-platform data (LinkedIn, Google, Microsoft), and agentic workflow tools for tech stack intelligence.</p>
           <div className="mb-8 grid grid-cols-2 gap-3">
-            {[["Based in", "Dubai, UAE"], ["Focus", "Production AI"], ["Languages", "Arabic · English"], ["Status", "Open to opportunities"]].map(([label, value]) => <motion.div key={label} whileHover={{ y: -5, borderColor: "rgba(137,170,204,.65)" }} transition={{ duration: .25 }} className="rounded-2xl border border-stroke bg-surface/50 p-4"><p className="mb-2 text-[9px] uppercase tracking-[.2em] text-muted">{label}</p><p className="text-sm">{value}</p></motion.div>)}
+            {[["Based in", "India"], ["Experience", "2+ Years"], ["Languages", "English · Hindi"], ["Current Role", "Analyst (AI) @ KPMG"]].map(([label, value]) => <motion.div key={label} whileHover={{ y: -5, borderColor: "rgba(137,170,204,.65)" }} transition={{ duration: .25 }} className="rounded-2xl border border-stroke bg-surface/50 p-4"><p className="mb-2 text-[9px] uppercase tracking-[.2em] text-muted">{label}</p><p className="text-sm">{value}</p></motion.div>)}
           </div>
           <div className="flex flex-col gap-3 sm:flex-row">
-            <motion.a whileHover={{ scale: 1.05 }} whileTap={{ scale: .97 }} href="https://wa.me/971547224740" target="_blank" rel="noreferrer" className="gradient-border inline-flex justify-center rounded-full bg-text-primary px-7 py-3.5 text-sm text-bg">Chat on WhatsApp <ArrowUpRight className="ml-3 h-4 w-4" /></motion.a>
-            <motion.a whileHover={{ scale: 1.05 }} whileTap={{ scale: .97 }} href="mailto:taherfarg50@gmail.com" className="gradient-border inline-flex justify-center rounded-full bg-bg px-7 py-3.5 text-sm ring-1 ring-stroke">Email me <ArrowUpRight className="ml-3 h-4 w-4" /></motion.a>
+            <motion.a whileHover={{ scale: 1.05 }} whileTap={{ scale: .97 }} href="https://wa.me/917838531201" target="_blank" rel="noreferrer" className="gradient-border inline-flex justify-center rounded-full bg-text-primary px-7 py-3.5 text-sm text-bg">Chat on WhatsApp <ArrowUpRight className="ml-3 h-4 w-4" /></motion.a>
+            <motion.a whileHover={{ scale: 1.05 }} whileTap={{ scale: .97 }} href="mailto:dhruvgoel9953@gmail.com" className="gradient-border inline-flex justify-center rounded-full bg-bg px-7 py-3.5 text-sm ring-1 ring-stroke">Email me <ArrowUpRight className="ml-3 h-4 w-4" /></motion.a>
           </div>
         </div>
       </div>
@@ -298,7 +397,7 @@ function Skills() {
     <section id="skills" ref={sectionRef} className="relative overflow-hidden border-y border-stroke bg-[#080808] py-20 md:py-28">
       <div className="accent-gradient pointer-events-none absolute -left-48 top-1/3 h-80 w-80 rounded-full opacity-[.06] blur-[120px]" />
       <div className="mx-auto max-w-[1200px] px-6 md:px-10 lg:px-16">
-        <SectionHeader eyebrow="Technical capabilities" first="Complete" italic="toolkit" description="A production-focused stack spanning AI research, application engineering, cloud deployment, and automation." action="50+ technologies" />
+        <SectionHeader eyebrow="Technical capabilities" first="Technical" italic="toolkit" description="End-to-end expertise spanning LangChain, LangGraph, FastAPI, React, graph databases, and cloud-native AI pipelines." action="40+ core skills" />
         <div className="grid gap-4 [perspective:1200px] md:grid-cols-2 lg:grid-cols-3">
           {skillGroups.map((group, i) => (
             <motion.article key={group.title} initial={{ opacity: 0, y: 70, rotateX: -18, scale: .94 }} whileInView={{ opacity: 1, y: 0, rotateX: 0, scale: 1 }} viewport={{ once: true, margin: "-80px" }} whileHover={{ y: -9, scale: 1.015 }} transition={{ duration: .75, delay: (i % 3) * .08, ease: [0.25, 0.1, 0.25, 1] }} className="skill-card group relative overflow-hidden rounded-3xl border border-stroke bg-surface/50 p-6">
@@ -323,7 +422,7 @@ function Works() {
   const sectionRef = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const ctx = gsap.context(() => {
-      gsap.utils.toArray<HTMLElement>(".project-card").forEach((card, i) => {
+      gsap.utils.toArray<HTMLElement>(".project-card").forEach((card) => {
         const image = card.querySelector(".project-image");
         if (image) gsap.fromTo(image, { yPercent: -5, scale: 1.08 }, { yPercent: 5, scale: 1.08, ease: "none", scrollTrigger: { trigger: card, start: "top bottom", end: "bottom top", scrub: 1 } });
       });
@@ -334,14 +433,14 @@ function Works() {
     <section id="work" ref={sectionRef} className="relative overflow-hidden bg-bg py-20 md:py-28">
       <div className="accent-gradient pointer-events-none absolute -right-48 top-1/4 h-96 w-96 rounded-full opacity-[.05] blur-[130px]" />
       <div className="mx-auto max-w-[1200px] px-6 md:px-10 lg:px-16">
-        <SectionHeader eyebrow="Complete project archive" first="Production" italic="AI projects" description="End-to-end AI products built across SaaS, automotive, customer support, agent orchestration, document processing, traffic analytics, and healthcare." action="8 featured systems" />
+        <SectionHeader eyebrow="Featured engineering work" first="Production" italic="AI systems" description="End-to-end AI applications built across enterprise consulting, HR automation, professional relationship mapping, and web intelligence." action="6 featured systems" />
         <div className="grid grid-cols-1 gap-5 [perspective:1400px] md:grid-cols-2 md:gap-6">
           {projects.map((project, i) => (
             <motion.article initial={{ opacity: 0, x: i % 2 === 0 ? -70 : 70, y: 45, rotateY: i % 2 === 0 ? 7 : -7 }} whileInView={{ opacity: 1, x: 0, y: 0, rotateY: 0 }} viewport={{ once: true, margin: "-90px" }} whileHover={{ y: -10 }} transition={{ duration: .85, delay: (i % 2) * .08, ease: [0.25, 0.1, 0.25, 1] }} key={project.title} className="project-card group relative overflow-hidden rounded-3xl border border-stroke bg-surface shadow-2xl shadow-black/0 transition-shadow duration-500 hover:shadow-black/50">
               <div className="card-shine pointer-events-none absolute inset-0 z-20 opacity-0 transition duration-500 group-hover:opacity-100" />
               <div className="accent-gradient absolute inset-x-8 top-0 z-30 h-px origin-center scale-x-0 transition duration-500 group-hover:scale-x-100" />
               <div className="relative aspect-[1.65] overflow-hidden">
-                <img src={project.image} alt={`${project.title} — ${project.type} project by Taher Farg`} loading="lazy" decoding="async" className="project-image h-[112%] w-full object-cover transition duration-700 ease-out group-hover:scale-[1.13]" />
+                <img src={project.image} alt={`${project.title} — ${project.type} by Dhruv Goel`} loading="lazy" decoding="async" className="project-image h-[112%] w-full object-cover transition duration-700 ease-out group-hover:scale-[1.13]" />
                 <div className="halftone absolute inset-0 opacity-20 mix-blend-multiply" />
                 <div className="absolute inset-0 bg-gradient-to-t from-bg via-transparent to-transparent" />
                 <div className="scan-line pointer-events-none absolute inset-x-0 top-0 h-px opacity-0 group-hover:opacity-100" />
@@ -356,7 +455,6 @@ function Works() {
                 <div className="flex flex-wrap gap-2">
                   {project.tags.map((tag) => <span key={tag} className="rounded-full border border-stroke px-3 py-1.5 text-[9px] uppercase tracking-[.14em] text-muted transition duration-300 group-hover:border-white/15">{tag}</span>)}
                 </div>
-                {"url" in project && project.url && <a href={project.url} target="_blank" rel="noreferrer" className="mt-6 inline-flex items-center text-xs text-muted transition hover:text-text-primary">View on GitHub <ArrowUpRight className="ml-2 h-4 w-4" /></a>}
               </div>
             </motion.article>
           ))}
@@ -370,10 +468,10 @@ function Experience() {
   return (
     <section id="experience" className="bg-bg py-20 md:py-28">
       <div className="mx-auto max-w-[1200px] px-6 md:px-10 lg:px-16">
-        <SectionHeader eyebrow="Professional experience" first="Building" italic="in production" description="Hands-on engineering across deployable AI, full-stack products, automation, and computer vision." action="Dubai, UAE" />
+        <SectionHeader eyebrow="Employment record" first="Professional" italic="experience" description="Hands-on engineering across KPMG, Scuba.ai, and Nebula9.ai delivering real-world enterprise AI solutions." action="2+ Years Experience" />
         <div className="space-y-5">
-          {experience.map((item, i) => (
-            <motion.article key={item.company} initial={{ opacity: 0, y: 25 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: .6, delay: i * .08 }} className="grid gap-6 rounded-3xl border border-stroke bg-surface/40 p-6 md:grid-cols-[.75fr_1.5fr] md:p-8">
+          {experience.map((item) => (
+            <motion.article key={item.company} initial={{ opacity: 0, y: 25 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: .6 }} className="grid gap-6 rounded-3xl border border-stroke bg-surface/40 p-6 md:grid-cols-[.75fr_1.5fr] md:p-8">
               <div>
                 <p className="mb-3 text-[9px] uppercase tracking-[.25em] text-muted">{item.date}</p>
                 <h3 className="mb-2 text-xl font-medium">{item.role}</h3>
@@ -396,22 +494,29 @@ function Credentials() {
     <section className="border-y border-stroke bg-[#080808] py-20 md:py-28">
       <div className="mx-auto grid max-w-[1200px] gap-12 px-6 md:grid-cols-2 md:px-10 lg:px-16">
         <motion.div initial={{ opacity: 0, y: 25 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
-          <p className="mb-5 text-[10px] uppercase tracking-[.35em] text-muted">Education & credentials</p>
-          <h2 className="mb-7 text-4xl font-light tracking-[-.04em] md:text-5xl">Continuous <span className="font-display italic">learning</span></h2>
-          <div className="mb-4 rounded-3xl border border-stroke bg-surface/50 p-6">
-            <p className="mb-2 text-xs uppercase tracking-[.2em] text-muted">Fayoum University · 2020 — 2024</p>
-            <h3 className="text-xl">Bachelor of Science in Computer Science</h3>
-            <p className="mt-3 text-sm leading-6 text-muted">Machine Learning, Deep Learning, Data Mining, Algorithms, Databases, Software Engineering, Linear Algebra, Probability, and Statistics.</p>
-          </div>
-          <div className="space-y-3">
-            {certifications.map((cert) => <div key={cert} className="flex gap-3 rounded-2xl border border-stroke bg-surface/30 p-4 text-sm text-muted"><Check className="h-4 w-4 shrink-0 text-[#89aacc]" />{cert}</div>)}
+          <p className="mb-5 text-[10px] uppercase tracking-[.35em] text-muted">Education & academic record</p>
+          <h2 className="mb-7 text-4xl font-light tracking-[-.04em] md:text-5xl">Academic <span className="font-display italic">foundation</span></h2>
+          <div className="space-y-4">
+            {educationData.map((edu) => (
+              <div key={edu.institution} className="rounded-3xl border border-stroke bg-surface/50 p-6">
+                <p className="mb-2 text-xs uppercase tracking-[.2em] text-muted">{edu.date}</p>
+                <h3 className="text-xl font-medium">{edu.institution}</h3>
+                <p className="mt-1 text-sm text-[#89aacc]">{edu.degree}</p>
+                <p className="mt-3 text-sm leading-6 text-muted">{edu.details}</p>
+              </div>
+            ))}
           </div>
         </motion.div>
         <motion.div initial={{ opacity: 0, y: 25 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: .1 }}>
-          <p className="mb-5 text-[10px] uppercase tracking-[.35em] text-muted">Achievements & leadership</p>
-          <h2 className="mb-7 text-4xl font-light tracking-[-.04em] md:text-5xl">Beyond the <span className="font-display italic">code</span></h2>
+          <p className="mb-5 text-[10px] uppercase tracking-[.35em] text-muted">Technical leadership & impact</p>
+          <h2 className="mb-7 text-4xl font-light tracking-[-.04em] md:text-5xl">Leadership & <span className="font-display italic">achievements</span></h2>
           <div className="space-y-4">
-            {["Deployed AI/ML systems across automotive, healthcare, customer support, document processing, and business automation.", "Delivered AI workshops and practical demos to 100+ learners, from ML fundamentals through deployment.", "Contributor and volunteer in IEEE, Google Developer Student Club, and Microsoft Learn Student Ambassador programs.", "Arabic: Native · English: Professional working proficiency."].map((item, i) => <div key={item} className="rounded-3xl border border-stroke bg-surface/50 p-6"><span className="mb-3 block font-display text-3xl italic text-muted">{String(i + 1).padStart(2, "0")}</span><p className="text-sm leading-6 text-muted">{item}</p></div>)}
+            {leadershipPoints.map((item, i) => (
+              <div key={item} className="rounded-3xl border border-stroke bg-surface/50 p-6">
+                <span className="mb-3 block font-display text-3xl italic text-muted">{String(i + 1).padStart(2, "0")}</span>
+                <p className="text-sm leading-6 text-muted">{item}</p>
+              </div>
+            ))}
           </div>
         </motion.div>
       </div>
@@ -435,27 +540,59 @@ function Explorations() {
     <section ref={sectionRef} className="relative min-h-[300vh] overflow-hidden bg-[#080808]">
       <div ref={contentRef} className="relative z-10 flex h-screen items-center justify-center px-6 text-center">
         <div className="max-w-lg">
-          <div className="mb-5 text-[10px] uppercase tracking-[.4em] text-muted">Technical toolkit</div>
-          <h2 className="mb-5 text-5xl font-light tracking-[-.05em] md:text-7xl">From model to <span className="font-display italic">production</span></h2>
-          <p className="mb-8 text-sm leading-7 text-muted">Python, LangChain, LangGraph, OpenAI, Ollama, YOLO, FastAPI, React, Supabase, Docker, cloud deployment, monitoring, and automation.</p>
-          <a href="https://taherfarg.com" className="gradient-border inline-flex rounded-full bg-bg px-6 py-3 text-xs ring-1 ring-stroke">Visit taherfarg.com <ArrowUpRight className="ml-3 h-4 w-4" /></a>
+          <div className="mb-5 text-[10px] uppercase tracking-[.4em] text-muted">Architecture & Execution</div>
+          <h2 className="mb-5 text-5xl font-light tracking-[-.05em] md:text-7xl">From idea to <span className="font-display italic">production</span></h2>
+          <p className="mb-8 text-sm leading-7 text-muted">LangChain, LangGraph, FastAPI, React, PostgreSQL, Neo4j, Redis, MongoDB, and agentic workflows built for scale.</p>
+          <a href="https://linkedin.com/in/dhruvgoel02" target="_blank" rel="noreferrer" className="gradient-border inline-flex rounded-full bg-bg px-6 py-3 text-xs ring-1 ring-stroke">Connect on LinkedIn <ArrowUpRight className="ml-3 h-4 w-4" /></a>
         </div>
       </div>
       <div className="pointer-events-none absolute inset-0 z-20 mx-auto grid max-w-[1400px] grid-cols-2 gap-12 px-5 md:gap-40 md:px-16">
         <div className="parallax-left flex flex-col gap-[55vh] pt-[75vh] md:items-start">
-          {explorations.slice(0, 3).map((image, i) => <button onClick={() => setLightbox(image.src)} key={image.src} className="group pointer-events-auto relative aspect-square w-full max-w-[320px] overflow-hidden rounded-2xl border border-white/10 shadow-2xl shadow-black/60 transition hover:scale-[1.03]" style={{ transform: `rotate(${[-5, 3, -3][i]}deg)` }}><img src={image.src} alt={`${image.title} — AI focus area`} loading="lazy" decoding="async" className="h-full w-full object-cover" /><span className="absolute inset-x-4 bottom-4 rounded-full border border-white/10 bg-black/50 px-4 py-2 text-left text-[9px] uppercase tracking-[.2em] text-white/70 backdrop-blur-md transition group-hover:text-white">{image.title}</span></button>)}
+          {explorations.slice(0, 3).map((image, i) => (
+            <button onClick={() => setLightbox(image.src)} key={image.src} className="group pointer-events-auto relative aspect-square w-full max-w-[320px] overflow-hidden rounded-2xl border border-white/10 shadow-2xl shadow-black/60 transition hover:scale-[1.03]" style={{ transform: `rotate(${[-5, 3, -3][i]}deg)` }}>
+              <img src={image.src} alt={`${image.title} — AI focus area`} loading="lazy" decoding="async" className="h-full w-full object-cover" />
+              <span className="absolute inset-x-4 bottom-4 rounded-full border border-white/10 bg-black/50 px-4 py-2 text-left text-[9px] uppercase tracking-[.2em] text-white/70 backdrop-blur-md transition group-hover:text-white">{image.title}</span>
+            </button>
+          ))}
         </div>
         <div className="parallax-right flex flex-col items-end gap-[60vh] pt-[100vh]">
-          {explorations.slice(3).map((image, i) => <button onClick={() => setLightbox(image.src)} key={image.src} className="group pointer-events-auto relative aspect-square w-full max-w-[320px] overflow-hidden rounded-2xl border border-white/10 shadow-2xl shadow-black/60 transition hover:scale-[1.03]" style={{ transform: `rotate(${[4, -4, 5][i]}deg)` }}><img src={image.src} alt={`${image.title} — AI focus area`} loading="lazy" decoding="async" className="h-full w-full object-cover" /><span className="absolute inset-x-4 bottom-4 rounded-full border border-white/10 bg-black/50 px-4 py-2 text-left text-[9px] uppercase tracking-[.2em] text-white/70 backdrop-blur-md transition group-hover:text-white">{image.title}</span></button>)}
+          {explorations.slice(3).map((image, i) => (
+            <button onClick={() => setLightbox(image.src)} key={image.src} className="group pointer-events-auto relative aspect-square w-full max-w-[320px] overflow-hidden rounded-2xl border border-white/10 shadow-2xl shadow-black/60 transition hover:scale-[1.03]" style={{ transform: `rotate(${[4, -4, 5][i]}deg)` }}>
+              <img src={image.src} alt={`${image.title} — AI focus area`} loading="lazy" decoding="async" className="h-full w-full object-cover" />
+              <span className="absolute inset-x-4 bottom-4 rounded-full border border-white/10 bg-black/50 px-4 py-2 text-left text-[9px] uppercase tracking-[.2em] text-white/70 backdrop-blur-md transition group-hover:text-white">{image.title}</span>
+            </button>
+          ))}
         </div>
       </div>
-      <AnimatePresence>{lightbox && <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setLightbox(null)} className="fixed inset-0 z-[100] grid cursor-zoom-out place-items-center bg-black/90 p-6 backdrop-blur-xl"><button aria-label="Close" className="absolute right-6 top-6"><X /></button><motion.img initial={{ scale: .9 }} animate={{ scale: 1 }} src={lightbox} alt="" className="max-h-[82vh] max-w-[90vw] rounded-2xl object-contain" /></motion.div>}</AnimatePresence>
+      <AnimatePresence>
+        {lightbox && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setLightbox(null)} className="fixed inset-0 z-[100] grid cursor-zoom-out place-items-center bg-black/90 p-6 backdrop-blur-xl">
+            <button aria-label="Close" className="absolute right-6 top-6"><X /></button>
+            <motion.img initial={{ scale: .9 }} animate={{ scale: 1 }} src={lightbox} alt="" className="max-h-[82vh] max-w-[90vw] rounded-2xl object-contain" />
+          </motion.div>
+        )}
+      </AnimatePresence>
     </section>
   );
 }
 
 function Stats() {
-  return <section className="border-y border-stroke bg-bg py-16 md:py-24"><div className="mx-auto grid max-w-[1200px] grid-cols-1 px-6 md:grid-cols-3 md:px-10 lg:px-16">{[["100+", "Assistant tools integrated"], ["768K+", "RAG support records"], ["100+", "Learners reached"]].map(([number, label], i) => <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * .1 }} key={label} className="border-stroke py-8 text-center md:border-r md:last:border-r-0"><p className="mb-2 font-display text-7xl italic md:text-8xl">{number}</p><p className="text-[10px] uppercase tracking-[.3em] text-muted">{label}</p></motion.div>)}</div></section>;
+  return (
+    <section className="border-y border-stroke bg-bg py-16 md:py-24">
+      <div className="mx-auto grid max-w-[1200px] grid-cols-1 px-6 md:grid-cols-3 md:px-10 lg:px-16">
+        {[
+          ["2+ Years", "Professional AI Experience"],
+          ["3 Orgs", "KPMG · Scuba.ai · Nebula9.ai"],
+          ["100%", "Production-Grade AI Delivery"],
+        ].map(([number, label], i) => (
+          <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * .1 }} key={label} className="border-stroke py-8 text-center md:border-r md:last:border-r-0">
+            <p className="mb-2 font-display text-7xl italic md:text-8xl">{number}</p>
+            <p className="text-[10px] uppercase tracking-[.3em] text-muted">{label}</p>
+          </motion.div>
+        ))}
+      </div>
+    </section>
+  );
 }
 
 function Footer() {
@@ -476,12 +613,24 @@ function Footer() {
           <p className="mb-5 text-[10px] uppercase tracking-[.4em] text-white/50">Building an AI product?</p>
           <h2 className="mb-10 text-5xl font-light tracking-[-.05em] md:text-7xl">Let's ship it to <span className="font-display italic">production.</span></h2>
           <div className="flex flex-col items-center justify-center gap-3 sm:flex-row">
-            <a href="https://wa.me/971547224740" target="_blank" rel="noreferrer" className="gradient-border inline-flex rounded-full bg-white px-8 py-4 text-sm text-bg transition hover:scale-105">Chat on WhatsApp <ArrowUpRight className="ml-3 h-4 w-4" /></a>
-            <a href="mailto:taherfarg50@gmail.com" className="gradient-border inline-flex rounded-full bg-bg/70 px-8 py-4 text-sm ring-1 ring-white/15 transition hover:scale-105">Send an email <ArrowUpRight className="ml-3 h-4 w-4" /></a>
+            <a href="https://wa.me/917838531201" target="_blank" rel="noreferrer" className="gradient-border inline-flex rounded-full bg-white px-8 py-4 text-sm text-bg transition hover:scale-105">Chat on WhatsApp <ArrowUpRight className="ml-3 h-4 w-4" /></a>
+            <a href="mailto:dhruvgoel9953@gmail.com" className="gradient-border inline-flex rounded-full bg-bg/70 px-8 py-4 text-sm ring-1 ring-white/15 transition hover:scale-105">Send an email <ArrowUpRight className="ml-3 h-4 w-4" /></a>
           </div>
           <div className="mt-24 flex flex-col items-center justify-between gap-5 border-t border-white/10 py-8 text-[10px] uppercase tracking-[.2em] text-white/50 sm:flex-row">
-            <div className="flex flex-wrap justify-center gap-5"><a href="https://taherfarg.com" className="transition hover:text-white">Portfolio</a><a href="https://wa.me/971547224740" target="_blank" rel="noreferrer" className="transition hover:text-white">WhatsApp</a><a href="mailto:taherfarg50@gmail.com" className="transition hover:text-white">Email</a><a href="tel:+971547224740" className="transition hover:text-white">Phone</a></div>
-            <div className="flex items-center gap-3"><span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" /><span className="relative h-2 w-2 rounded-full bg-emerald-500" /></span>Dubai · Open to AI opportunities</div>
+            <div className="flex flex-wrap justify-center gap-5">
+              <a href="https://linkedin.com/in/dhruvgoel02" target="_blank" rel="noreferrer" className="transition hover:text-white">LinkedIn</a>
+              <a href="https://github.com/dhruvgoel45" target="_blank" rel="noreferrer" className="transition hover:text-white">GitHub</a>
+              <a href="https://wa.me/917838531201" target="_blank" rel="noreferrer" className="transition hover:text-white">WhatsApp</a>
+              <a href="mailto:dhruvgoel9953@gmail.com" className="transition hover:text-white">Email</a>
+              <a href="tel:+917838531201" className="transition hover:text-white">+91-7838531201</a>
+            </div>
+            <div className="flex items-center gap-3">
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative h-2 w-2 rounded-full bg-emerald-500" />
+              </span>
+              India · Open to AI &amp; GenAI opportunities
+            </div>
           </div>
         </div>
       </div>
