@@ -1,0 +1,91 @@
+{
+  "experiences": [
+    {
+      "id": 1,
+      "position": "Analyst (AI Engineer)",
+      "company": "KPMG",
+      "jobType": "Full-time",
+      "location": "India",
+      "duration": "Sept 2025 - Present",
+      "durationShort": "1.3 years",
+      "description": "Backend and AI orchestration work building secure, multilingual RAG-based chatbot and voice AI solutions for enterprise use, alongside contributions to a large-scale website revamp as part of a digital transformation initiative.",
+      "responsibilities": [
+        "Built multilingual RAG-based chatbot workflows using Python and LangChain to support secure, data-aware conversational AI for enterprise operations.",
+        "Developed voice-based AI solutions supporting multiple languages to improve accessibility for diverse end users.",
+        "Contributed to a full website revamp in React alongside the core engineering team as part of a large-scale digital transformation project.",
+        "Conducted technical profile screening and evaluated candidate qualifications to support strategic hiring for the AI engineering unit."
+      ],
+      "tools": [
+        "Python",
+        "LangChain",
+        "FastAPI",
+        "React",
+        "OpenAI",
+        "Redis",
+        "MongoDB"
+      ],
+      "type": "ai and full stack"
+    },
+    {
+      "id": 2,
+      "position": "Platform Engineer",
+      "company": "Scuba.ai",
+      "jobType": "Full-time",
+      "location": "India",
+      "duration": "March 2025 - July 2025",
+      "durationShort": "5 months",
+      "description": "Agentic AI workflows integrated into everyday business operations, alongside a full-stack product build with data modeling support for a product launch. The core product leverages AI to map and visualise professional relationship graphs by ingesting multi-platform connection data from LinkedIn, Google, and Microsoft.",
+      "responsibilities": [
+        "Built agentic AI workflows as part of the core engineering team to integrate autonomous AI into everyday business operations.",
+        "Contributed to the core product's AI-driven relationship graph engine, mapping and visualising professional connections by ingesting data from LinkedIn, Google, and Microsoft integrations (email, calendar, and events).",
+        "Used web scraping techniques to construct structured datasets for downstream AI applications.",
+        "Developed a full-stack application using React, FastAPI, LangGraph, and OpenAI to support business operations.",
+        "Supported a product launch and led a full website revamp, working with PostgreSQL and Neo4j for data modeling and storage."
+      ],
+      "tools": [
+        "LangGraph",
+        "FastAPI",
+        "React",
+        "MongoDB",
+        "LangChain",
+        "OpenAI",
+        "Redis",
+        "PostgreSQL",
+        "Neo4j"
+      ],
+      "type": "ai and full stack"
+    },
+    {
+      "id": 3,
+      "position": "GenAI Machine Learning Engineer",
+      "company": "Nebula9.ai",
+      "jobType": "Full-time",
+      "location": "India",
+      "duration": "Oct 2024 - Feb 2025",
+      "durationShort": "5 months",
+      "description": "AI-driven automation for lead generation and structured data extraction, including an agentic tool for analyzing company tech stacks; and an SQL-aware AI HR Chatbot enabling natural language interaction with enterprise data for workplace automation.",
+      "responsibilities": [
+        "Engineered AI-driven lead-generation automation using LangChain for efficient prospect identification.",
+        "Built web scraping pipelines and SQL-based processes for efficient data extraction and processing.",
+        "Designed an agentic workflow tool to analyze company tech stacks, with chat history stored in PostgreSQL.",
+        "Built a Streamlit-based frontend for interactive exploration of scraped and processed data.",
+        "Developed an SQL-aware AI HR Chatbot using a Natural Language to SQL agent (OpenAI, LangChain, FastAPI, React, Redis, MongoDB), enabling employees to query enterprise data conversationally with task management, query handling, policy access, and a QA system.",
+        "Implemented a conversational chat interface allowing employees to seamlessly interact with the HR system."
+      ],
+      "tools": [
+        "LangChain",
+        "FastAPI",
+        "PostgreSQL",
+        "Streamlit",
+        "Firecrawl",
+        "Neo4j",
+        "SQL",
+        "OpenAI",
+        "React",
+        "Redis",
+        "MongoDB"
+      ],
+      "type": "ai"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+crewai
+fastapi
+uvicorn
+python-dotenv
+pydantic
+mem0ai
+requests
+google-generativeai
+langchain-qdrant
+qdrant-client
+fastembed
+jq
+langchain-google-genai
+langchain-community
+python-multipart

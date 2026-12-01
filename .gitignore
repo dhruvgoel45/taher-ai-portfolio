@@ -1,8 +1,15 @@
 node_modules/
 dist/
+venv/
+**/venv/
+**/__pycache__/
+*.pyc
+audios/
 .env
 .env.*
 !.env.example
+!.env.sample
+portfolio_api_key.txt
 *.local
 *.log
 *.tsbuildinfo

@@ -1,0 +1,166 @@
+{
+  "personal_info": {
+    "name": "Dhruv Goel",
+    "location": "India",
+    "role": "AI / GenAI Engineer (Analyst at KPMG)",
+    "education": {
+      "institution": "BML Munjal University (and Modern School, Barakhamba Road - Class XII, 91%)",
+      "program / speciality": "Bachelor of Technology in Computer Science, Minor in Entrepreneurship (CGPA: 7.53)",
+      "year": "Graduated July 2025 | Relevant Coursework: Cloud Computing, Operating Systems, Database Management Systems, Machine Learning, Human Computer Interaction"
+    },
+    "bio": "A results-driven AI/GenAI Engineer currently serving as Analyst (AI Engineer) at KPMG, with 2+ years of hands-on professional experience delivering end-to-end AI solutions across enterprise, hospitality, and lead-generation domains. Demonstrated expertise in building multilingual RAG-based chatbots, SQL-aware HR automation systems with Natural Language to SQL agents, AI-driven relationship graph engines ingesting data from LinkedIn, Google, and Microsoft integrations, and agentic workflow tools for tech stack intelligence. Served as President of a college technical society.",
+    "social_media links": {
+      "linkedin": " `https://linkedin.com/in/dhruvgoel02` ",
+      "github profile": " `https://github.com/dhruvgoel45` ",
+      "whatsapp": " `https://wa.me/917838531201` ",
+      "phone": "+91-7838531201"
+    },
+    "RESUME / CV": {
+      "link": " `https://github.com/dhruvgoel45` "
+    }
+  },
+  "skills": {
+    "languages": [
+      "Python",
+      "JavaScript",
+      "SQL",
+      "HTML5",
+      "Modern ES6+"
+    ],
+    "ai_and_genai_frameworks": [
+      "LangChain",
+      "LangGraph",
+      "CrewAI",
+      "FastAPI",
+      "Streamlit",
+      "OpenAI APIs",
+      "RAG Pipelines",
+      "Agentic AI Workflows",
+      "Natural Language to SQL",
+      "Multilingual Voice AI",
+      "Firecrawl"
+    ],
+    "full_stack_and_cloud": [
+      "React.js",
+      "Node.js",
+      "MERN Stack",
+      "REST APIs",
+      "Tailwind CSS",
+      "PostgreSQL",
+      "Neo4j",
+      "MongoDB",
+      "Redis",
+      "Docker",
+      "Cloud Computing"
+    ],
+    "data_and_enterprise_integrations": [
+      "Web Scraping",
+      "LinkedIn API",
+      "Google Workspace APIs",
+      "Microsoft Graph API (Email, Calendar, Events)",
+      "Knowledge Graph Construction",
+      "SQL Data Pipelines",
+      "Structured Extraction"
+    ],
+    "core_concepts_and_leadership": [
+      "Generative AI",
+      "LLM Applications",
+      "Conversational AI",
+      "AI Agents",
+      "HR Automation",
+      "Relationship Graph Modelling",
+      "Machine Learning",
+      "Deep Learning",
+      "System Design",
+      "President of Tech Society",
+      "Technical Screening & Hiring",
+      "English (Professional)",
+      "Hindi (Native)"
+    ]
+  },
+  "services": [
+    {
+      "name": "Agentic AI & Multi-Agent Workflows",
+      "description": "Designing and shipping autonomous agentic systems using LangGraph, LangChain, and CrewAI for enterprise automation."
+    },
+    {
+      "name": "Multilingual RAG & Voice AI",
+      "description": "Building secure, data-aware RAG chatbots and multilingual voice-based AI solutions for enterprise operations."
+    },
+    {
+      "name": "Natural Language to SQL & HR Automation",
+      "description": "Engineering SQL-aware conversational agents that let teams query enterprise databases in natural language."
+    },
+    {
+      "name": "Relationship & Knowledge Graph Engines",
+      "description": "Modeling and visualizing professional networks and enterprise knowledge graphs with Neo4j, PostgreSQL, and multi-platform APIs."
+    },
+    {
+      "name": "Full-Stack AI Product Engineering",
+      "description": "End-to-end product delivery using React, FastAPI, Redis, MongoDB, PostgreSQL, and Docker."
+    }
+  ],
+  "certifications": {
+    "important and relevant certifications": [
+      {
+        "name": "B.Tech in Computer Science (Minor in Entrepreneurship)",
+        "provider": "BML Munjal University",
+        "date": "2025",
+        "link": " `https://linkedin.com/in/dhruvgoel02` "
+      },
+      {
+        "name": "President of College Technical Society",
+        "provider": "BML Munjal University",
+        "date": "2024",
+        "link": " `https://linkedin.com/in/dhruvgoel02` "
+      }
+    ],
+    "simple certifications": []
+  },
+  "portfolio_routes": {
+    "home": {
+      "path": "/#home",
+      "description": "Main landing hero section with introduction and overview"
+    },
+    "about": {
+      "path": "/#about",
+      "description": "About Dhruv Goel, bio, and engineering philosophy"
+    },
+    "skills": {
+      "path": "/#skills",
+      "description": "Technical skills across AI/GenAI, full-stack, data, and cloud"
+    },
+    "projects": {
+      "path": "/#work",
+      "description": "Showcase of AI engineering projects and architectures"
+    },
+    "experiences": {
+      "path": "/#experience",
+      "description": "Professional experience at KPMG, Scuba.ai, and Nebula9.ai"
+    },
+    "contact": {
+      "path": "/#contact",
+      "description": "Contact links including WhatsApp, Email, LinkedIn, and GitHub"
+    }
+  },
+  "contact_methods": {
+    "email": {
+      "primary": " `dhruvgoel9953@gmail.com` ",
+      "response": "You can reach Dhruv directly via email at dhruvgoel9953@gmail.com or phone/WhatsApp at +91-7838531201"
+    },
+    "contact_form": {
+      "location": "/#contact",
+      "response": "You can use the contact section on the portfolio at /#contact or ask me to send him an email directly"
+    }
+  },
+  "frequently_asked_questions": [
+    {
+      "question": "What technologies are used in this portfolio?",
+      "answer": "The frontend UI is built with React, TypeScript, Tailwind CSS, Framer Motion, and GSAP. The multi-agent AI assistant backend is powered by FastAPI, CrewAI, Google Gemini, Qdrant, and Mem0."
+    },
+    {
+      "question": "What is Dhruv's current role?",
+      "answer": "Dhruv Goel is currently serving as an Analyst (AI Engineer) at KPMG in India (Sept 2025 - Present), building multilingual RAG chatbots, voice AI solutions, and React enterprise revamps."
+    }
+  ]
+}

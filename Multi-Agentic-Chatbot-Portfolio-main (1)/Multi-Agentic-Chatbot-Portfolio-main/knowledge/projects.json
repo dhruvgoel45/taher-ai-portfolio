@@ -1,0 +1,52 @@
+{
+  "projects": [
+    {
+      "id": 1,
+      "serviceName": "SQL-Aware AI HR Chatbot & NL-to-SQL Agent",
+      "tools": ["OpenAI", "LangChain", "FastAPI", "React", "Redis", "MongoDB", "NL-to-SQL"],
+      "link": "https://github.com/dhruvgoel45",
+      "imgUrl": "project-rag-chatbot",
+      "project_type": "ai"
+    },
+    {
+      "id": 2,
+      "serviceName": "AI-Driven Professional Relationship Graph Engine",
+      "tools": ["Neo4j", "PostgreSQL", "LangGraph", "FastAPI", "React", "OpenAI", "Redis"],
+      "link": "https://github.com/dhruvgoel45",
+      "imgUrl": "project-autosphere",
+      "project_type": "ai"
+    },
+    {
+      "id": 3,
+      "serviceName": "Multilingual Enterprise RAG & Voice AI Solutions",
+      "tools": ["Python", "LangChain", "FastAPI", "React", "OpenAI", "Redis", "MongoDB", "Voice AI"],
+      "link": "https://github.com/dhruvgoel45",
+      "imgUrl": "project-desktop-assistant",
+      "project_type": "ai"
+    },
+    {
+      "id": 4,
+      "serviceName": "Autonomous Tech Stack Intelligence Agent",
+      "tools": ["LangChain", "FastAPI", "PostgreSQL", "Firecrawl", "Streamlit", "Agentic AI"],
+      "link": "https://github.com/dhruvgoel45",
+      "imgUrl": "project-gemini-subagents",
+      "project_type": "ai"
+    },
+    {
+      "id": 5,
+      "serviceName": "High-Throughput Lead Generation & Scraping Pipeline",
+      "tools": ["Python", "LangChain", "Firecrawl", "SQL Pipelines", "Streamlit", "Data Scraping"],
+      "link": "https://github.com/dhruvgoel45",
+      "imgUrl": "project-ai-smartchoice",
+      "project_type": "data"
+    },
+    {
+      "id": 6,
+      "serviceName": "Scuba.ai Platform & Business Operations Agent",
+      "tools": ["React", "FastAPI", "LangGraph", "Docker", "Neo4j", "PostgreSQL", "OpenAI"],
+      "link": "https://github.com/dhruvgoel45",
+      "imgUrl": "project-arabic-ocr",
+      "project_type": "ai"
+    }
+  ]
+}

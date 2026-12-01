@@ -638,6 +638,269 @@ function Footer() {
   );
 }
 
+// ─── Multi-Agent Portfolio Chatbot Widget ────────────────────────────────────
+
+type Message = { role: "user" | "assistant"; text: string };
+
+function renderInlineMarkdown(text: string) {
+  const tokenRegex = /(\[[^\]]+\]\([^)]+\)|\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g;
+  const parts = text.split(tokenRegex);
+
+  return parts.map((part, idx) => {
+    const linkMatch = part.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
+    if (linkMatch) {
+      const [, label, href] = linkMatch;
+      const isSectionLink = href.startsWith("/#") || href.startsWith("#");
+      const hash = href.startsWith("/#") ? href.slice(1) : href;
+      return (
+        <a
+          key={idx}
+          href={isSectionLink ? hash : href}
+          target={isSectionLink ? undefined : "_blank"}
+          rel={isSectionLink ? undefined : "noreferrer"}
+          onClick={(e) => {
+            if (isSectionLink) {
+              e.preventDefault();
+              document.querySelector(hash)?.scrollIntoView({ behavior: "smooth" });
+            }
+          }}
+          className="underline decoration-[#89aacc]/70 underline-offset-2 text-[#a0cfff] hover:text-white transition"
+        >
+          {label}
+        </a>
+      );
+    }
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      return <strong key={idx} className="font-semibold text-white">{part.slice(2, -2)}</strong>;
+    }
+    if (part.startsWith("*") && part.endsWith("*") && part.length > 2) {
+      return <em key={idx} className="italic">{part.slice(1, -1)}</em>;
+    }
+    if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
+      return (
+        <code key={idx} className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[12px] text-[#a0cfff]">
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    return <span key={idx}>{part}</span>;
+  });
+}
+
+function ChatMarkdown({ text }: { text: string }) {
+  const lines = text.split(/\r?\n/);
+  const blocks: React.ReactNode[] = [];
+  let listItems: string[] = [];
+
+  const flushList = (keyPrefix: string) => {
+    if (listItems.length === 0) return;
+    blocks.push(
+      <ul key={`${keyPrefix}-list`} className="my-1.5 list-disc space-y-1 pl-4">
+        {listItems.map((item, idx) => (
+          <li key={idx}>{renderInlineMarkdown(item)}</li>
+        ))}
+      </ul>
+    );
+    listItems = [];
+  };
+
+  lines.forEach((rawLine, idx) => {
+    const line = rawLine.trim();
+    if (!line) {
+      flushList(`empty-${idx}`);
+      return;
+    }
+    if (line.startsWith("### ")) {
+      flushList(`h3-${idx}`);
+      blocks.push(<h4 key={idx} className="mt-2 mb-1 text-xs font-semibold uppercase tracking-wider text-white/90">{renderInlineMarkdown(line.slice(4))}</h4>);
+      return;
+    }
+    if (line.startsWith("## ")) {
+      flushList(`h2-${idx}`);
+      blocks.push(<h3 key={idx} className="mt-2 mb-1 text-sm font-semibold text-white">{renderInlineMarkdown(line.slice(3))}</h3>);
+      return;
+    }
+    if (line.startsWith("- ") || line.startsWith("* ")) {
+      listItems.push(line.slice(2));
+      return;
+    }
+    flushList(`p-${idx}`);
+    blocks.push(<p key={idx} className="my-1 first:mt-0 last:mb-0">{renderInlineMarkdown(line)}</p>);
+  });
+
+  flushList("end");
+  return <div className="space-y-1">{blocks}</div>;
+}
+
+function ChatWidget() {
+  const [open, setOpen] = useState(false);
+  const [messages, setMessages] = useState<Message[]>([
+    {
+      role: "assistant",
+      text: "Hey! I'm Dhruv's AI assistant — powered by a multi-agent system. Ask me anything about his work, skills, or projects.",
+    },
+  ]);
+  const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(false);
+  const bottomRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (open) {
+      bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+      setTimeout(() => inputRef.current?.focus(), 150);
+    }
+  }, [open, messages]);
+
+  const send = async () => {
+    const q = input.trim();
+    if (!q || loading) return;
+    setInput("");
+    setMessages((prev) => [...prev, { role: "user", text: q }]);
+    setLoading(true);
+    try {
+      const res = await fetch("/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ question: q }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      setMessages((prev) => [...prev, { role: "assistant", text: data.response }]);
+    } catch {
+      setMessages((prev) => [
+        ...prev,
+        { role: "assistant", text: "Something went wrong — the agents might still be spinning up. Try again in a moment." },
+      ]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") send();
+  };
+
+  return (
+    <>
+      {/* FAB */}
+      <motion.button
+        onClick={() => setOpen((v) => !v)}
+        whileHover={{ scale: 1.08 }}
+        whileTap={{ scale: 0.94 }}
+        aria-label="Toggle AI chatbot"
+        className="fixed bottom-6 right-6 z-[9000] flex h-14 w-14 items-center justify-center rounded-full bg-white text-bg shadow-2xl ring-1 ring-white/20 transition md:bottom-8 md:right-8"
+      >
+        <AnimatePresence mode="wait" initial={false}>
+          {open ? (
+            <motion.span key="x" initial={{ rotate: -90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: 90, opacity: 0 }} transition={{ duration: 0.18 }}>
+              <X className="h-5 w-5" />
+            </motion.span>
+          ) : (
+            <motion.span key="chat" initial={{ rotate: 90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: -90, opacity: 0 }} transition={{ duration: 0.18 }}>
+              {/* chat bubble icon */}
+              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+              </svg>
+            </motion.span>
+          )}
+        </AnimatePresence>
+      </motion.button>
+
+      {/* Chat Panel */}
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            key="panel"
+            initial={{ opacity: 0, y: 24, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 24, scale: 0.96 }}
+            transition={{ type: "spring", stiffness: 340, damping: 28 }}
+            className="fixed bottom-24 right-6 z-[8999] flex w-[min(92vw,400px)] flex-col overflow-hidden rounded-2xl border border-white/10 bg-[hsl(0,0%,8%)] shadow-[0_32px_80px_rgba(0,0,0,.8)] md:bottom-28 md:right-8"
+            style={{ maxHeight: "min(80vh, 580px)" }}
+          >
+            {/* Header */}
+            <div className="flex items-center gap-3 border-b border-white/10 px-4 py-3">
+              <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10">
+                <span className="text-xs">🤖</span>
+                <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-[hsl(0,0%,8%)] bg-emerald-500" />
+              </div>
+              <div>
+                <p className="text-sm font-medium leading-none">Dhruv's AI Assistant</p>
+                <p className="mt-0.5 text-[10px] uppercase tracking-widest text-white/40">Multi-Agent · Powered by CrewAI</p>
+              </div>
+            </div>
+
+            {/* Messages */}
+            <div className="flex flex-1 flex-col gap-3 overflow-y-auto px-4 py-4" style={{ scrollbarWidth: "none" }}>
+              {messages.map((m, i) => (
+                <div key={i} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
+                  <div
+                    className={`max-w-[85%] rounded-xl px-3.5 py-2.5 text-sm leading-relaxed ${
+                      m.role === "user"
+                        ? "bg-white text-bg"
+                        : "border border-white/10 bg-white/5 text-white/85"
+                    }`}
+                  >
+                    {m.role === "assistant" ? <ChatMarkdown text={m.text} /> : m.text}
+                  </div>
+                </div>
+              ))}
+              {loading && (
+                <div className="flex justify-start">
+                  <div className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-4 py-3">
+                    {[0, 1, 2].map((i) => (
+                      <span
+                        key={i}
+                        className="h-1.5 w-1.5 rounded-full bg-white/50"
+                        style={{ animation: `bounce 1.2s ease-in-out ${i * 0.2}s infinite` }}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+              <div ref={bottomRef} />
+            </div>
+
+            {/* Input */}
+            <div className="border-t border-white/10 px-3 py-3">
+              <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 focus-within:border-white/25 transition">
+                <input
+                  ref={inputRef}
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  onKeyDown={handleKey}
+                  placeholder="Ask me anything about Dhruv…"
+                  className="flex-1 bg-transparent text-sm text-white outline-none placeholder:text-white/30"
+                  disabled={loading}
+                />
+                <button
+                  onClick={send}
+                  disabled={!input.trim() || loading}
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white text-bg transition disabled:opacity-30 hover:scale-105"
+                >
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              <p className="mt-1.5 text-center text-[9px] uppercase tracking-widest text-white/20">
+                Multi-agent portfolio assistant
+              </p>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <style>{`
+        @keyframes bounce {
+          0%, 80%, 100% { transform: translateY(0); opacity: 0.5; }
+          40%            { transform: translateY(-6px); opacity: 1; }
+        }
+      `}</style>
+    </>
+  );
+}
+
 export default function App() {
   const [loading, setLoading] = useState(true);
   return (
@@ -655,6 +918,7 @@ export default function App() {
         <Explorations />
       </main>
       <Footer />
+      <ChatWidget />
     </>
   );
 }
