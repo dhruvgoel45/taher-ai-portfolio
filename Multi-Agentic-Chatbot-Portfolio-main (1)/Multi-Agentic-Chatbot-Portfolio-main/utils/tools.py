@@ -21,9 +21,17 @@ app_password = os.getenv("GMAIL_APP_PASSWORD")
 
 headers = {
     "Accept": "application/vnd.github+json",
-    "Authorization": f"Bearer {github_token}",
     "X-GitHub-Api-Version": "2022-11-28"
 }
+if github_token and "placeholder" not in github_token:
+    headers["Authorization"] = f"Bearer {github_token}"
+
+def _github_get(url: str):
+    response = requests.get(url, headers=headers, timeout=15)
+    if response.status_code == 401 and "Authorization" in headers:
+        public_headers = {k: v for k, v in headers.items() if k != "Authorization"}
+        response = requests.get(url, headers=public_headers, timeout=15)
+    return response
 
 @tool("get all the repos of dhruv")
 def get_all_repos(count: int = 0):
@@ -52,7 +60,7 @@ def get_all_repos(count: int = 0):
     """
     url = f"https://api.github.com/users/dhruvgoel45/repos?sort=created"
     
-    response = requests.get(url, headers=headers)
+    response = _github_get(url)
     
     if response.status_code == 200:
         repos = response.json()
@@ -117,7 +125,7 @@ def get_github_file(repo:str) -> str:
     
     url = f"https://api.github.com/repos/dhruvgoel45/{repo}/contents/README.md"
 
-    response = requests.get(url, headers=headers)
+    response = _github_get(url)
 
     if response.status_code == 200:
         file_data = response.json()

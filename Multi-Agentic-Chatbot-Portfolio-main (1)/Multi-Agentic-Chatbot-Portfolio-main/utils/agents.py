@@ -39,7 +39,7 @@ all_repos_agent = Agent(
         "**Important**: The tool returns projects sorted from newest to oldest, which is useful for latest project queries."
     ),
     llm=llm,
-    allow_delegation=True,
+    allow_delegation=False,
     tools=[get_all_repos],
     verbose=True,
     cache=True,
@@ -57,7 +57,7 @@ about_repo_agent = Agent(
         "Return the information in a friendly and engaging manner, making it easy for users to understand the projects and their significance."
     ),
     llm=planner,
-    allow_delegation=True,
+    allow_delegation=False,
     tools=[get_github_file],
     verbose=True,
     cache=True,
@@ -120,7 +120,7 @@ agent_manager = Agent(
     verbose=True,
     cache=True,
     tools=[transcribe_audio],
-    reasoning=True,
+    reasoning=False,
 )
 
 agent_sender = Agent(

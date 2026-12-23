@@ -71,6 +71,16 @@ crew = Crew(
     # planning_llm=planner,
 )
 
+def _extract_crew_response(crew_response) -> str:
+    if getattr(crew_response, "pydantic", None) and getattr(crew_response.pydantic, "response", None):
+        return str(crew_response.pydantic.response).strip()
+    if getattr(crew_response, "json_dict", None) and "response" in crew_response.json_dict:
+        return str(crew_response.json_dict["response"]).strip()
+    try:
+        return str(crew_response["response"]).strip()
+    except Exception:
+        return str(getattr(crew_response, "raw", crew_response)).strip()
+
 def is_greeting(text: str) -> bool:
     greetings = ["hi", "hello", "hey", "good morning", "good afternoon", "good evening", "hi there", "hello there", "salam", "marhba"]
     return any(text.lower().strip().startswith(greeting) for greeting in greetings)
@@ -125,7 +135,7 @@ async def chat_endpoint(request: Request, chat_request: ChatRequest, response: R
             "chat_history": memory,
         })
 
-        resp = crew_response["response"].strip()
+        resp = _extract_crew_response(crew_response)
         messages = [
             {"role": "user", "content": chat_request.question},
             {"role": "assistant", "content": resp}
@@ -210,7 +220,7 @@ async def voice_chat_endpoint(request: Request, response: Response, audio_file: 
                 "chat_history": memory,
             })
             
-            resp = crew_response["response"].strip()
+            resp = _extract_crew_response(crew_response)
             
             messages = [
                 {"role": "user", "content": f"User sent a voice message using voice tool. Audio path: {audio_file_path}"},
