@@ -1,4 +1,5 @@
 crewai
+orjson
 fastapi
 uvicorn
 python-dotenv
