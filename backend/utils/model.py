@@ -1,3 +1,12 @@
+import os
+from dotenv import load_dotenv
+
+load_dotenv()
+
+# litellm reads GEMINI_API_KEY for `gemini/...` models.
+if os.getenv("GOOGLE_API_KEY") and not os.getenv("GEMINI_API_KEY"):
+    os.environ["GEMINI_API_KEY"] = os.getenv("GOOGLE_API_KEY")
+
 from crewai import LLM
 # from langchain_google_genai import GoogleGenerativeAI
 # import os

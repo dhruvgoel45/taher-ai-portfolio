@@ -1,28 +1,31 @@
-from fastapi import FastAPI, HTTPException, Request, Response, UploadFile, File  
+from fastapi import FastAPI, HTTPException, Request, Response, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from pathlib import Path
-from utils.base_models import ChatRequest, ChatResponse
-from crewai import Crew, Process
-from utils.agents import all_repos_agent, about_repo_agent, agent_manager, general_agent ,agent_sender
-from utils.tasks import task_manager 
-from utils.memory import get_first_10_memories
-from mem0 import MemoryClient
-from utils.model import  planner
 import os
 import traceback
 from dotenv import load_dotenv
-import uuid  
+import uuid
 from fastapi.responses import ORJSONResponse
 import tempfile
 import wave
 import io
-load_dotenv(override=True) 
-os.environ["GEMINI_API_KEY"] = os.getenv("GOOGLE_API_KEY")
-os.environ["MEM0_API_KEY"] = os.getenv("MEM0_API_KEY")
+
+load_dotenv(override=True)
+os.environ.setdefault("GEMINI_API_KEY", os.getenv("GOOGLE_API_KEY", ""))
+os.environ.setdefault("MEM0_API_KEY", os.getenv("MEM0_API_KEY", ""))
 os.environ['GRPC_ENABLE_FORK_SUPPORT'] = '0'
 os.environ['GRPC_POLL_STRATEGY'] = 'epoll1'
+
+from utils.base_models import ChatRequest, ChatResponse
+from crewai import Crew, Process
+from utils.agents import all_repos_agent, about_repo_agent, agent_manager, general_agent ,agent_sender
+from utils.tasks import task_manager
+from utils.memory import get_first_10_memories
+from mem0 import MemoryClient
+from utils.model import  planner
+
 
 
 try:
@@ -41,12 +44,19 @@ app = FastAPI(
     default_response_class=ORJSONResponse
 )
 
-allowed_origins = [
+default_origins = [
     "https://www.0thman.me",
     "http://localhost:8500",
     "http://127.0.0.1:8500",
     "http://localhost:5173",
     "http://127.0.0.1:5173",
+]
+# Extra origins can be supplied as a comma-separated list in ALLOWED_ORIGINS.
+# Example: ALLOWED_ORIGINS="http://13.203.159.106:8500,https://your-domain.com"
+allowed_origins = default_origins + [
+    origin.strip()
+    for origin in os.getenv("ALLOWED_ORIGINS", "").split(",")
+    if origin.strip()
 ]
 
 app.add_middleware(
@@ -189,14 +199,15 @@ async def voice_chat_endpoint(request: Request, response: Response, audio_file: 
         user_id = request.cookies.get("user_id")
         if not user_id:
             user_id = str(uuid.uuid4())
+            is_https = request.url.scheme == "https"
             response.set_cookie(
                 key="user_id",
                 value=user_id,
-                httponly=True, 
+                httponly=True,
                 max_age=259200,  # 3 days
                 path="/",
-                samesite="none",
-                secure=True
+                samesite="none" if is_https else "lax",
+                secure=is_https
             )
         
         audios_dir = "audios"
@@ -254,24 +265,38 @@ async def get_chat_history(user_id: str):
         raise HTTPException(status_code=500, detail=str(e))
     
 
+# ── Serve the built React frontend from the repo-root dist/ folder ────────
+# Works both via `python api.py` and via `uvicorn api:app` / systemd.
+def _resolve_frontend_dist() -> Path:
+    env_dir = os.getenv("FRONTEND_DIST")
+    if env_dir:
+        return Path(env_dir).expanduser().resolve()
+    return Path(__file__).resolve().parent.parent / "dist"
+
+
+FRONTEND_DIST = _resolve_frontend_dist()
+
+if FRONTEND_DIST.exists():
+    # Static assets (JS/CSS chunks) live under /assets
+    assets_dir = FRONTEND_DIST / "assets"
+    if assets_dir.exists():
+        app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="static-assets")
+
+    # Catch-all: serve files or index.html for non-API routes (React Router)
+    @app.get("/{full_path:path}", include_in_schema=False)
+    async def serve_spa(full_path: str):
+        candidate = (FRONTEND_DIST / full_path).resolve()
+        try:
+            candidate.relative_to(FRONTEND_DIST)
+        except ValueError:
+            return FileResponse(str(FRONTEND_DIST / "index.html"))
+        if candidate.is_file():
+            return FileResponse(str(candidate))
+        return FileResponse(str(FRONTEND_DIST / "index.html"))
+
+
 if __name__ == "__main__":
     import uvicorn
 
-    # ── Serve the built React frontend from the dist/ folder ─────────────────
-    FRONTEND_DIST = Path(__file__).resolve().parent.parent.parent / "dist"
-
-    if FRONTEND_DIST.exists():
-        # Static assets (JS/CSS chunks) live under /assets
-        assets_dir = FRONTEND_DIST / "assets"
-        if assets_dir.exists():
-            app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="static-assets")
-
-        # Catch-all: serve index.html for every non-API route so React Router works
-        @app.get("/{full_path:path}", include_in_schema=False)
-        async def serve_spa(full_path: str):
-            candidate = FRONTEND_DIST / full_path
-            if candidate.is_file():
-                return FileResponse(str(candidate))
-            return FileResponse(str(FRONTEND_DIST / "index.html"))
-
-    uvicorn.run(app, host="0.0.0.0", port=8500)
+    port = int(os.getenv("PORT", "8500"))
+    uvicorn.run(app, host="0.0.0.0", port=port)

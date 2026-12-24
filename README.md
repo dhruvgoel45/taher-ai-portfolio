@@ -26,3 +26,16 @@ npm run dev
 ```bash
 npm run build
 ```
+
+## Deploy to AWS EC2
+
+See [DEPLOYMENT.md](./DEPLOYMENT.md) for the step-by-step EC2 guide.
+
+Quick summary:
+
+```bash
+# On EC2 (Ubuntu), after cloning the repo and opening port 8500 in the security group
+bash deploy/setup-ec2.sh          # creates backend/.env on first run
+nano backend/.env                 # add real keys
+bash deploy/setup-ec2.sh          # builds frontend + starts systemd service
+```

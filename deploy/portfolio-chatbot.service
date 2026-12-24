@@ -1,0 +1,18 @@
+[Unit]
+Description=Portfolio Chatbot (FastAPI backend + React frontend)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/home/ubuntu/taher-ai-portfolio/backend
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/home/ubuntu/taher-ai-portfolio/backend/.venv/bin/python api.py
+Restart=always
+RestartSec=5
+TimeoutStopSec=20
+
+[Install]
+WantedBy=multi-user.target

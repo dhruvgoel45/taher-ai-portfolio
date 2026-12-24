@@ -79,8 +79,13 @@ pip install -r requirements.txt
 ### 3️. Run the API
 
 ```bash
-uvicorn api:app --host 0.0.0.0 --port 8000  
+python api.py
+# or: uvicorn api:app --host 0.0.0.0 --port 8500
 ```
+
+`api.py` serves the built React frontend from the repo-root `dist/` folder on
+port 8500 by default (`PORT` env var overrides it). Build the frontend first with
+`npm run build` from the repo root.
 
 ## API Endpoints
 
