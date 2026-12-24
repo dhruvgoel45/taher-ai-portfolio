@@ -113,8 +113,15 @@ sudo systemctl restart portfolio-chatbot
 
 ## Optional: Nginx on port 80 + HTTPS
 
-If you have a domain pointing at the EC2 public IP, proxy port 80/443 to the
-FastAPI service so users don't need `:8500`:
+If you have a domain pointing at the EC2 Elastic IP, run the helper script to
+configure Nginx (reverse proxy `127.0.0.1:8500`) and obtain a Let's Encrypt
+certificate (ports 80/443 must be open in the Security Group):
+
+```bash
+CERTBOT_EMAIL=you@example.com bash deploy/setup-nginx.sh your-domain.com www.your-domain.com
+```
+
+Manual equivalent:
 
 ```bash
 sudo apt-get install -y nginx
