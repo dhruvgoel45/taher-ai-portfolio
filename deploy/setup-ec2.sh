@@ -76,8 +76,32 @@ if [ ! -f .env ]; then
   exit 0
 fi
 chmod 600 .env
-if grep -q "replace_me" .env; then
-  echo "$BACKEND_DIR/.env still contains replace_me placeholders. Fill it in and rerun." >&2
+
+echo "==> Validating $BACKEND_DIR/.env"
+if ! .venv/bin/python - <<'PY'
+from dotenv import dotenv_values
+
+vals = dotenv_values(".env")
+required = [
+    "GITHUB_TOKEN",
+    "GOOGLE_API_KEY",
+    "MEM0_API_KEY",
+    "GMAIL_APP_PASSWORD",
+    "QDRANT_URL",
+    "QDRANT_API_KEY",
+]
+bad = []
+for key in required:
+    value = (vals.get(key) or "").strip().strip('"').strip("'")
+    if not value or "replace_me" in value or "your-cluster" in value:
+        bad.append(key)
+if bad:
+    print("Missing or placeholder values in backend/.env: " + ", ".join(bad))
+    raise SystemExit(1)
+print("backend/.env looks complete")
+PY
+then
+  echo "Fix the keys listed above in $BACKEND_DIR/.env (KEY=value, no spaces, no quotes needed) and rerun." >&2
   exit 1
 fi
 
