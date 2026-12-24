@@ -26,12 +26,13 @@ fi
 echo "==> Installing system packages"
 sudo apt-get update -y
 sudo apt-get install -y git curl ca-certificates python3-venv nodejs npm
+sudo apt-get clean
 
-echo "==> Ensuring swap (helps on 1 GB RAM instances)"
+echo "==> Ensuring swap (1 GB instances only — keep disk free on 2 GB+ instances)"
 if ! sudo swapon --show | grep -q .; then
-  if [ "$(awk '/MemTotal/ {print $2}' /proc/meminfo)" -lt 2000000 ]; then
-    echo "Creating 2G swapfile..."
-    sudo fallocate -l 2G /swapfile || sudo dd if=/dev/zero of=/swapfile bs=1M count=2048
+  if [ "$(awk '/MemTotal/ {print $2}' /proc/meminfo)" -lt 1500000 ]; then
+    echo "Creating 1G swapfile..."
+    sudo fallocate -l 1G /swapfile || sudo dd if=/dev/zero of=/swapfile bs=1M count=1024
     sudo chmod 600 /swapfile
     sudo mkswap /swapfile
     sudo swapon /swapfile
@@ -45,12 +46,16 @@ if [ ! -x "$HOME/.local/bin/uv" ]; then
 fi
 export PATH="$HOME/.local/bin:$PATH"
 
+echo "==> Cleaning stale caches before Python install"
+rm -rf "$HOME/.cache/uv" "$HOME/.cache/pip"
+
 echo "==> Creating Python $PYTHON_VERSION environment"
 cd "$BACKEND_DIR"
 uv python install "$PYTHON_VERSION"
 uv venv --python "$PYTHON_VERSION" .venv
 
 echo "==> Installing Python dependencies (first run can take several minutes)"
+df -h / | tail -n 1
 uv pip install --python .venv/bin/python --no-cache -r requirements.txt
 
 if [ ! -f .env ]; then
@@ -71,8 +76,10 @@ fi
 
 echo "==> Building frontend"
 cd "$APP_DIR"
-npm ci
+npm ci --no-audit --no-fund
 npm run build
+# Free disk space on small EC2 volumes; dependencies are reinstalled on next deploy.
+rm -rf node_modules "$HOME/.npm"
 
 echo "==> Opening port 8500 in ufw (if ufw is active)"
 if command -v ufw >/dev/null 2>&1 && sudo ufw status 2>/dev/null | grep -q "Status: active"; then
