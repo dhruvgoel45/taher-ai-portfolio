@@ -163,7 +163,8 @@ frontend and API) does not need CORS changes.
 | Service exits immediately on boot | Usually missing/bad `backend/.env`. Run `cd ~/taher-ai-portfolio/backend && .venv/bin/python -c "import api"` to see the error. |
 | Chat replies fail with 500 | Check API keys in `backend/.env` (Gemini/Mem0/Qdrant) and outbound internet access; check logs. |
 | Install killed / out of memory | Ensure swap exists (`free -h`; rerun setup script to create it). |
-| Disk full during install | `sudo apt-get clean`, `uv cache clean`, remove `node_modules` if needed, or grow the EBS volume. |
+| Disk quota exceeded / write failed extracting wheel in `/tmp` | `/tmp` is a small tmpfs on some images; the setup script now uses `$HOME/.uv-tmp` via `TMPDIR`. Free `/tmp` (`sudo rm -rf /tmp/.tmp*`) and rerun `bash deploy/setup-ec2.sh`. |
+| Disk full during install | `sudo apt-get clean`, `uv cache clean`, `rm -rf node_modules`, or grow the EBS volume. |
 | Port already in use | `sudo lsof -i :8500`; the systemd service owns it — stop any manual `python api.py` / `uvicorn` you started earlier. |
 | Frontend not updating | Re-run `npm run build` (via the setup script) — FastAPI serves the contents of repo-root `dist/`. |
 

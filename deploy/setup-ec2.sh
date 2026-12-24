@@ -49,14 +49,21 @@ export PATH="$HOME/.local/bin:$PATH"
 echo "==> Cleaning stale caches before Python install"
 rm -rf "$HOME/.cache/uv" "$HOME/.cache/pip"
 
+# Some EC2 images mount a small tmpfs on /tmp; extract wheels under $HOME
+# (root filesystem) so large packages like pyarrow/lancedb can unpack.
+export TMPDIR="$HOME/.uv-tmp"
+mkdir -p "$TMPDIR"
+rm -rf "$TMPDIR"/*
+
 echo "==> Creating Python $PYTHON_VERSION environment"
 cd "$BACKEND_DIR"
 uv python install "$PYTHON_VERSION"
 uv venv --python "$PYTHON_VERSION" .venv
 
 echo "==> Installing Python dependencies (first run can take several minutes)"
-df -h / | tail -n 1
+df -h / "$TMPDIR" | tail -n 2
 uv pip install --python .venv/bin/python --no-cache -r requirements.txt
+rm -rf "$TMPDIR"
 
 if [ ! -f .env ]; then
   cp .env.example .env
