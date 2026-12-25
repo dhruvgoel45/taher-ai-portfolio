@@ -161,6 +161,54 @@ When using a custom domain, add it to `ALLOWED_ORIGINS` in `backend/.env` only i
 the frontend is hosted on a different origin. Same-origin (domain serving both
 frontend and API) does not need CORS changes.
 
+## Admin portal (`/login`) and Overleaf resumes
+
+The private job-application tracker lives at `/login`. It stores data in SQLite
+at `backend/data/applications.db` (gitignored; back this file up).
+
+1. Add these values to `backend/.env` and restart the service:
+
+   ```bash
+   ADMIN_EMAIL=you@example.com
+   ADMIN_PASSWORD=use-a-long-password
+   SESSION_SECRET=$(openssl rand -hex 32)
+   ```
+
+2. Overleaf MCP setup (the `overleaf-resume-master` folder is part of the repo
+   source, but its `.venv`, `.auth` session and pulled `projects/` are local):
+
+   ```bash
+   cd ~/taher-ai-portfolio/overleaf-resume-master
+   python3 -m venv .venv
+   .venv/bin/python -m pip install -r requirements.txt
+   .venv/bin/python -m playwright install --with-deps chromium
+   mkdir -p .auth
+   ```
+
+3. Save an Overleaf login session. On your Windows machine (opens a browser):
+
+   ```powershell
+   overleaf-resume-master\.venv\Scripts\python.exe overleaf-resume-master\scripts\overleaf_login.py
+   ```
+
+   Copy the saved session to EC2:
+
+   ```powershell
+   scp -i "C:\Users\dhruv\Downloads\portfolio.pem" `
+     overleaf-resume-master\.auth\storage_state.json `
+     ubuntu@<EC2_IP>:~/taher-ai-portfolio/overleaf-resume-master/.auth/storage_state.json
+   ```
+
+4. Restart the backend and refresh `/login`. The **Resume library** section
+   lists Overleaf projects, lets you pull source files into
+   `overleaf-resume-master/projects/`, and link a resume project to each
+   application.
+
+For coding-agent use, the repo root has `.mcp.json` (Claude-style) and
+`opencode.json` (OpenCode) pointing at the same MCP server. The backend calls
+the same actions through `overleaf-resume-master/scripts/mcp_bridge.py`, so the
+website dashboard and the MCP tools share one Overleaf session.
+
 ## Troubleshooting
 
 | Symptom | Fix |

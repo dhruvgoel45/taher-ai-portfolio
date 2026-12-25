@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "overleaf-resume": {
+      "command": "overleaf-resume-master/.venv/Scripts/python.exe",
+      "args": ["-m", "overleaf_mcp.server"],
+      "env": {
+        "PYTHONPATH": "overleaf-resume-master"
+      }
+    }
+  }
+}

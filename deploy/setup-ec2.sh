@@ -89,6 +89,9 @@ required = [
     "GMAIL_APP_PASSWORD",
     "QDRANT_URL",
     "QDRANT_API_KEY",
+    "ADMIN_EMAIL",
+    "ADMIN_PASSWORD",
+    "SESSION_SECRET",
 ]
 bad = []
 for key in required:

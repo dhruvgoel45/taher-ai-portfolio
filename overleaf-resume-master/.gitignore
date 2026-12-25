@@ -1,0 +1,20 @@
+.auth/
+.env
+__pycache__/
+*.pyc
+.venv/
+venv/
+tools/
+.claude/
+
+# Pulled Overleaf project content (personal resume data) - not part of the tool
+projects/
+
+# LaTeX build artifacts
+*.aux
+*.log
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz

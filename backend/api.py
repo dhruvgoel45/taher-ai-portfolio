@@ -20,6 +20,7 @@ os.environ['GRPC_ENABLE_FORK_SUPPORT'] = '0'
 os.environ['GRPC_POLL_STRATEGY'] = 'epoll1'
 
 from utils.base_models import ChatRequest, ChatResponse
+from admin_portal import router as admin_router
 from crewai import Crew, Process
 from utils.agents import all_repos_agent, about_repo_agent, agent_manager, general_agent ,agent_sender
 from utils.tasks import task_manager
@@ -64,10 +65,13 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins,
     allow_credentials=True,
-    allow_methods=["GET", "POST"],
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["*"],
     expose_headers=["Set-Cookie"],
 )
+
+# Admin portal: /login auth, job application tracker, Overleaf resume bridge.
+app.include_router(admin_router)
 
 
 crew = Crew(

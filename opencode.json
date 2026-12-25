@@ -1,0 +1,12 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "overleaf-resume": {
+        "type": "local",
+        "command": [".venv/Scripts/python.exe", "-m", "overleaf_mcp.server"],
+        "cwd": "overleaf-resume-master"
+      }
+    }
+  }
+}

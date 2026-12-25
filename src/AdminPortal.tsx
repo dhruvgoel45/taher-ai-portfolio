@@ -1,0 +1,1367 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import type { FormEvent, ReactNode } from "react";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  ArrowUpRight,
+  Briefcase,
+  CalendarDays,
+  CheckCircle2,
+  Download,
+  Eye,
+  EyeOff,
+  FileText,
+  Loader2,
+  Lock,
+  LogOut,
+  Mail,
+  MapPin,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Search,
+  ShieldCheck,
+  Trash2,
+  Trophy,
+  X,
+} from "lucide-react";
+
+type ApplicationStatus = "saved" | "applied" | "interview" | "offer" | "rejected" | "withdrawn";
+type Priority = "low" | "medium" | "high";
+
+type Application = {
+  id: number;
+  company: string;
+  role: string;
+  job_url: string;
+  location: string;
+  source: string;
+  status: ApplicationStatus;
+  priority: Priority;
+  applied_date: string;
+  next_step_date: string;
+  resume_project_id: string;
+  resume_label: string;
+  notes: string;
+  created_at: string;
+  updated_at: string;
+};
+
+type ApplicationForm = Omit<Application, "id" | "created_at" | "updated_at">;
+type OverleafStatus = { configured: boolean; logged_in: boolean; message: string };
+type OverleafProject = { project_id: string; name: string };
+type Toast = { tone: "success" | "error"; text: string };
+
+const STATUS_ORDER: ApplicationStatus[] = ["saved", "applied", "interview", "offer", "rejected", "withdrawn"];
+
+const STATUS_META: Record<ApplicationStatus, { label: string; pill: string; dot: string }> = {
+  saved: { label: "Saved", pill: "border-white/10 bg-white/[.05] text-white/65", dot: "bg-white/40" },
+  applied: { label: "Applied", pill: "border-sky-300/20 bg-sky-400/10 text-sky-200", dot: "bg-sky-300" },
+  interview: { label: "Interviewing", pill: "border-amber-300/20 bg-amber-400/10 text-amber-200", dot: "bg-amber-300" },
+  offer: { label: "Offer", pill: "border-emerald-300/20 bg-emerald-400/10 text-emerald-200", dot: "bg-emerald-300" },
+  rejected: { label: "Rejected", pill: "border-rose-300/20 bg-rose-400/10 text-rose-200", dot: "bg-rose-300" },
+  withdrawn: { label: "Withdrawn", pill: "border-white/10 bg-white/[.03] text-white/40", dot: "bg-white/25" },
+};
+
+const PRIORITY_META: Record<Priority, { label: string; badge: string }> = {
+  low: { label: "Low priority", badge: "text-white/35" },
+  medium: { label: "Medium priority", badge: "text-[#a0cfff]/70" },
+  high: { label: "High priority", badge: "text-amber-200" },
+};
+
+const FIELD_CLASS =
+  "w-full rounded-xl border border-white/10 bg-white/[.04] px-3.5 py-2.5 text-sm text-text-primary outline-none transition placeholder:text-white/25 focus:border-[#89aacc]/60 focus:bg-white/[.06]";
+const LABEL_CLASS = "mb-2 block text-[10px] uppercase tracking-[.18em] text-muted";
+
+function todayISO(): string {
+  const now = new Date();
+  const offset = now.getTimezoneOffset() * 60000;
+  return new Date(now.getTime() - offset).toISOString().slice(0, 10);
+}
+
+function emptyForm(): ApplicationForm {
+  return {
+    company: "",
+    role: "",
+    job_url: "",
+    location: "",
+    source: "",
+    status: "saved",
+    priority: "medium",
+    applied_date: "",
+    next_step_date: "",
+    resume_project_id: "",
+    resume_label: "",
+    notes: "",
+  };
+}
+
+function errMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  return "Something went wrong. Please try again.";
+}
+
+async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const res = await fetch(path, {
+    credentials: "include",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...(options.headers ?? {}),
+    },
+  });
+  let data: unknown = null;
+  try {
+    data = await res.json();
+  } catch {
+    data = null;
+  }
+  if (!res.ok) {
+    const payload = data as { detail?: unknown } | null;
+    let detail = `Request failed (${res.status}).`;
+    if (typeof payload?.detail === "string") detail = payload.detail;
+    else if (Array.isArray(payload?.detail)) {
+      detail = payload.detail
+        .map((item) => (typeof item === "object" && item && "msg" in item ? String((item as { msg: unknown }).msg) : String(item)))
+        .join(", ");
+    }
+    throw new Error(detail);
+  }
+  return data as T;
+}
+
+function formatDate(value: string): string {
+  if (!value) return "";
+  const date = new Date(value.length <= 10 ? `${value}T00:00:00` : value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+}
+
+function exportCsv(applications: Application[]) {
+  const headers = [
+    "Company", "Role", "Status", "Priority", "Location", "Source", "Job URL",
+    "Applied date", "Next step date", "Resume", "Notes",
+  ];
+  const rows = applications.map((app) => [
+    app.company, app.role, STATUS_META[app.status]?.label ?? app.status, app.priority,
+    app.location, app.source, app.job_url, app.applied_date, app.next_step_date,
+    app.resume_label, app.notes,
+  ]);
+  const csv = [headers, ...rows]
+    .map((row) => row.map((cell) => `"${String(cell ?? "").replace(/"/g, '""')}"`).join(","))
+    .join("\r\n");
+  const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `dhruv-job-applications-${todayISO()}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+// ─── Login ───────────────────────────────────────────────────────────────────
+
+function LoginScreen({ onSuccess }: { onSuccess: (email: string) => void }) {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!email.trim() || !password) {
+      setError("Enter your email and password to continue.");
+      return;
+    }
+    setSubmitting(true);
+    setError("");
+    try {
+      const data = await apiRequest<{ authenticated: boolean; email: string }>("/api/auth/login", {
+        method: "POST",
+        body: JSON.stringify({ email: email.trim(), password }),
+      });
+      onSuccess(data.email);
+    } catch (err) {
+      setError(errMessage(err));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-bg px-5 py-12 text-text-primary">
+      <div className="accent-gradient pointer-events-none absolute -left-40 -top-40 h-[28rem] w-[28rem] rounded-full opacity-25 blur-[150px]" />
+      <div className="accent-gradient pointer-events-none absolute -bottom-48 -right-32 h-[30rem] w-[30rem] rounded-full opacity-10 blur-[160px]" />
+      <div className="noise pointer-events-none absolute inset-0" />
+
+      <div className="relative w-full max-w-md">
+        <a href="/" className="mb-7 inline-flex items-center gap-2 text-xs text-white/45 transition hover:text-white">
+          <ArrowLeft className="h-3.5 w-3.5" /> Back to portfolio
+        </a>
+
+        <div className="rounded-[28px] border border-white/10 bg-surface/70 p-7 shadow-[0_32px_90px_rgba(0,0,0,.6)] backdrop-blur-xl md:p-9">
+          <div className="mb-8 flex items-center gap-3">
+            <span className="grid h-11 w-11 place-items-center rounded-full accent-gradient text-bg">
+              <span className="font-display text-base italic leading-none">DG</span>
+            </span>
+            <div>
+              <p className="text-[10px] uppercase tracking-[.28em] text-muted">Private admin</p>
+              <p className="mt-0.5 text-xs text-white/60">Dhruv Goel · Portfolio</p>
+            </div>
+          </div>
+
+          <h1 className="mb-3 text-4xl font-light tracking-[-.04em] md:text-5xl">
+            Welcome <span className="font-display italic">back.</span>
+          </h1>
+          <p className="mb-8 text-sm leading-6 text-muted">
+            Sign in to manage your job applications and linked resume versions.
+          </p>
+
+          <form onSubmit={submit} className="space-y-4" noValidate>
+            <div>
+              <label htmlFor="admin-email" className={LABEL_CLASS}>Email or username</label>
+              <div className="relative">
+                <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/30" />
+                <input
+                  id="admin-email"
+                  type="text"
+                  autoComplete="username"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  className={`${FIELD_CLASS} pl-10`}
+                  disabled={submitting}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="admin-password" className={LABEL_CLASS}>Password</label>
+              <div className="relative">
+                <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/30" />
+                <input
+                  id="admin-password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••••"
+                  className={`${FIELD_CLASS} pl-10 pr-11`}
+                  disabled={submitting}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="absolute right-3 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-lg text-white/35 transition hover:bg-white/5 hover:text-white"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+            </div>
+
+            {error && (
+              <div className="flex items-start gap-2.5 rounded-xl border border-rose-400/20 bg-rose-400/10 px-3.5 py-3 text-xs leading-5 text-rose-200">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={submitting || !email.trim() || !password}
+              className="accent-gradient mt-2 inline-flex w-full items-center justify-center gap-2 rounded-full px-6 py-3.5 text-sm font-medium text-bg transition duration-300 hover:scale-[1.02] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100"
+            >
+              {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}
+              {submitting ? "Signing in…" : "Sign in"}
+            </button>
+          </form>
+
+          <div className="mt-7 flex items-center justify-center gap-2 border-t border-white/10 pt-5 text-[10px] uppercase tracking-[.18em] text-white/30">
+            <Lock className="h-3 w-3" /> Session expires after 7 days
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Application form modal ──────────────────────────────────────────────────
+
+function ApplicationModal({
+  application,
+  projects,
+  presetProjectId,
+  onClose,
+  onSaved,
+}: {
+  application: Application | null;
+  projects: OverleafProject[];
+  presetProjectId?: string;
+  onClose: () => void;
+  onSaved: (saved: Application, isNew: boolean) => void;
+}) {
+  const presetProject = projects.find((p) => p.project_id === presetProjectId);
+  const [form, setForm] = useState<ApplicationForm>(() => {
+    if (application) {
+      const { id: _id, created_at: _createdAt, updated_at: _updatedAt, ...rest } = application;
+      return rest;
+    }
+    const base = emptyForm();
+    if (presetProject) {
+      return { ...base, resume_project_id: presetProject.project_id, resume_label: presetProject.name };
+    }
+    return base;
+  });
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [onClose]);
+
+  const set = <K extends keyof ApplicationForm>(key: K, value: ApplicationForm[K]) => {
+    setForm((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const selectProject = (projectId: string) => {
+    const project = projects.find((p) => p.project_id === projectId);
+    setForm((prev) => ({
+      ...prev,
+      resume_project_id: project ? project.project_id : "",
+      resume_label: project ? project.name : prev.resume_label,
+    }));
+  };
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!form.company.trim() || !form.role.trim()) {
+      setError("Company and role are required.");
+      return;
+    }
+    setSaving(true);
+    setError("");
+    try {
+      const path = application ? `/api/applications/${application.id}` : "/api/applications";
+      const data = await apiRequest<{ application: Application }>(path, {
+        method: application ? "PUT" : "POST",
+        body: JSON.stringify(form),
+      });
+      onSaved(data.application, !application);
+    } catch (err) {
+      setError(errMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const isEditing = Boolean(application);
+
+  return (
+    <div
+      className="fixed inset-0 z-[200] flex items-start justify-center overflow-y-auto bg-black/75 px-4 py-8 backdrop-blur-sm sm:items-center"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={isEditing ? "Edit application" : "Add application"}
+        className="relative w-full max-w-2xl rounded-[26px] border border-white/10 bg-[#0c0c0e] p-6 shadow-[0_36px_100px_rgba(0,0,0,.8)] md:p-8"
+      >
+        <div className="mb-7 flex items-start justify-between gap-4">
+          <div>
+            <p className="mb-2 text-[10px] uppercase tracking-[.3em] text-muted">{isEditing ? "Update record" : "New record"}</p>
+            <h2 className="text-2xl font-light tracking-[-.03em] md:text-3xl">
+              {isEditing ? "Edit" : "Add an"} <span className="font-display italic">application.</span>
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/10 text-white/50 transition hover:border-white/25 hover:text-white"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <form onSubmit={submit} className="space-y-5" noValidate>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="app-company" className={LABEL_CLASS}>Company *</label>
+              <input
+                id="app-company"
+                value={form.company}
+                onChange={(e) => set("company", e.target.value)}
+                placeholder="KPMG, Scuba.ai…"
+                className={FIELD_CLASS}
+                autoFocus
+                disabled={saving}
+              />
+            </div>
+            <div>
+              <label htmlFor="app-role" className={LABEL_CLASS}>Role *</label>
+              <input
+                id="app-role"
+                value={form.role}
+                onChange={(e) => set("role", e.target.value)}
+                placeholder="AI Engineer, GenAI Developer…"
+                className={FIELD_CLASS}
+                disabled={saving}
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label htmlFor="app-url" className={LABEL_CLASS}>Job link</label>
+              <input
+                id="app-url"
+                value={form.job_url}
+                onChange={(e) => set("job_url", e.target.value)}
+                placeholder="https://company.com/careers/role"
+                className={FIELD_CLASS}
+                disabled={saving}
+              />
+            </div>
+
+            <div>
+              <label htmlFor="app-location" className={LABEL_CLASS}>Location</label>
+              <input
+                id="app-location"
+                value={form.location}
+                onChange={(e) => set("location", e.target.value)}
+                placeholder="Bengaluru / Remote"
+                className={FIELD_CLASS}
+                disabled={saving}
+              />
+            </div>
+            <div>
+              <label htmlFor="app-source" className={LABEL_CLASS}>Source</label>
+              <input
+                id="app-source"
+                value={form.source}
+                onChange={(e) => set("source", e.target.value)}
+                placeholder="LinkedIn, Referral, Careers page…"
+                className={FIELD_CLASS}
+                disabled={saving}
+              />
+            </div>
+
+            <div>
+              <label htmlFor="app-status" className={LABEL_CLASS}>Status</label>
+              <select
+                id="app-status"
+                value={form.status}
+                onChange={(e) => {
+                  const value = e.target.value as ApplicationStatus;
+                  setForm((prev) => ({
+                    ...prev,
+                    status: value,
+                    applied_date: value === "applied" && !prev.applied_date ? todayISO() : prev.applied_date,
+                  }));
+                }}
+                className={FIELD_CLASS}
+                disabled={saving}
+              >
+                {STATUS_ORDER.map((value) => (
+                  <option key={value} value={value} className="bg-[#0c0c0e]">{STATUS_META[value].label}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="app-priority" className={LABEL_CLASS}>Priority</label>
+              <select
+                id="app-priority"
+                value={form.priority}
+                onChange={(e) => set("priority", e.target.value as Priority)}
+                className={FIELD_CLASS}
+                disabled={saving}
+              >
+                {(["low", "medium", "high"] as Priority[]).map((value) => (
+                  <option key={value} value={value} className="bg-[#0c0c0e]">{value[0].toUpperCase() + value.slice(1)}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="app-applied" className={LABEL_CLASS}>Applied on</label>
+              <input
+                id="app-applied"
+                type="date"
+                value={form.applied_date}
+                onChange={(e) => set("applied_date", e.target.value)}
+                className={FIELD_CLASS}
+                disabled={saving}
+              />
+            </div>
+            <div>
+              <label htmlFor="app-next" className={LABEL_CLASS}>Next step date</label>
+              <input
+                id="app-next"
+                type="date"
+                value={form.next_step_date}
+                onChange={(e) => set("next_step_date", e.target.value)}
+                className={FIELD_CLASS}
+                disabled={saving}
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label htmlFor="app-resume" className={LABEL_CLASS}>Resume version</label>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {projects.length > 0 && (
+                  <select
+                    aria-label="Overleaf resume project"
+                    value={projects.some((p) => p.project_id === form.resume_project_id) ? form.resume_project_id : ""}
+                    onChange={(e) => selectProject(e.target.value)}
+                    className={FIELD_CLASS}
+                    disabled={saving}
+                  >
+                    <option value="" className="bg-[#0c0c0e]">Custom / no Overleaf project</option>
+                    {projects.map((project) => (
+                      <option key={project.project_id} value={project.project_id} className="bg-[#0c0c0e]">
+                        {project.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                <input
+                  id="app-resume"
+                  value={form.resume_label}
+                  onChange={(e) => set("resume_label", e.target.value)}
+                  placeholder="e.g. AI Engineer — KPMG"
+                  className={`${FIELD_CLASS} ${projects.length > 0 ? "" : "sm:col-span-2"}`}
+                  disabled={saving}
+                />
+              </div>
+              <p className="mt-2 text-[11px] leading-5 text-white/35">
+                Link an Overleaf project so you can find which resume you sent for this application. Leave blank if you used an older PDF.
+              </p>
+            </div>
+
+            <div className="sm:col-span-2">
+              <label htmlFor="app-notes" className={LABEL_CLASS}>Notes</label>
+              <textarea
+                id="app-notes"
+                value={form.notes}
+                onChange={(e) => set("notes", e.target.value)}
+                rows={4}
+                placeholder="Recruiter name, referral, follow-up plan, interview notes…"
+                className={`${FIELD_CLASS} resize-y leading-6`}
+                disabled={saving}
+              />
+            </div>
+          </div>
+
+          {error && (
+            <div className="flex items-start gap-2.5 rounded-xl border border-rose-400/20 bg-rose-400/10 px-3.5 py-3 text-xs leading-5 text-rose-200">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <div className="flex flex-col-reverse gap-3 border-t border-white/10 pt-5 sm:flex-row sm:justify-end">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={saving}
+              className="rounded-full border border-white/10 px-6 py-3 text-sm text-white/65 transition hover:border-white/25 hover:text-white disabled:opacity-40"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving || !form.company.trim() || !form.role.trim()}
+              className="accent-gradient inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-medium text-bg transition duration-300 hover:scale-[1.03] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100"
+            >
+              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : isEditing ? <CheckCircle2 className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+              {saving ? "Saving…" : isEditing ? "Save changes" : "Add application"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// ─── Delete confirm ──────────────────────────────────────────────────────────
+
+function DeleteConfirm({
+  application,
+  deleting,
+  onCancel,
+  onConfirm,
+}: {
+  application: Application;
+  deleting: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  return (
+    <div
+      className="fixed inset-0 z-[210] grid place-items-center bg-black/75 px-4 backdrop-blur-sm"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget && !deleting) onCancel();
+      }}
+    >
+      <div role="alertdialog" aria-modal="true" aria-label="Delete application" className="w-full max-w-sm rounded-3xl border border-white/10 bg-[#0c0c0e] p-6 shadow-2xl">
+        <div className="mb-4 grid h-11 w-11 place-items-center rounded-full border border-rose-400/20 bg-rose-400/10 text-rose-300">
+          <Trash2 className="h-4.5 w-4.5" />
+        </div>
+        <h3 className="mb-2 text-lg font-medium">Delete this application?</h3>
+        <p className="mb-6 text-sm leading-6 text-muted">
+          <span className="text-white/85">{application.company}</span> — {application.role} will be removed from your tracker. This can&apos;t be undone.
+        </p>
+        <div className="flex justify-end gap-3">
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={deleting}
+            className="rounded-full border border-white/10 px-5 py-2.5 text-sm text-white/65 transition hover:border-white/25 hover:text-white disabled:opacity-40"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            disabled={deleting}
+            className="inline-flex items-center gap-2 rounded-full bg-rose-400 px-5 py-2.5 text-sm font-medium text-[#1a0808] transition hover:bg-rose-300 disabled:opacity-50"
+          >
+            {deleting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            Delete
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Application card ────────────────────────────────────────────────────────
+
+function ApplicationCard({
+  application,
+  onEdit,
+  onDelete,
+}: {
+  application: Application;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
+  const status = STATUS_META[application.status] ?? STATUS_META.saved;
+  const today = todayISO();
+  const activeStatus = application.status === "saved" || application.status === "applied" || application.status === "interview";
+  const nextStepOverdue = Boolean(application.next_step_date && activeStatus && application.next_step_date < today);
+  const nextStepToday = Boolean(application.next_step_date && activeStatus && application.next_step_date === today);
+
+  return (
+    <article className="group flex flex-col rounded-2xl border border-stroke bg-surface/50 p-5 transition duration-300 hover:-translate-y-0.5 hover:border-white/20 hover:bg-surface/70">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="mb-1.5 flex flex-wrap items-center gap-2">
+            <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-medium uppercase tracking-[.12em] ${status.pill}`}>
+              <span className={`h-1.5 w-1.5 rounded-full ${status.dot}`} />
+              {status.label}
+            </span>
+            <span className={`text-[10px] uppercase tracking-[.14em] ${PRIORITY_META[application.priority]?.badge ?? ""}`}>
+              {application.priority}
+            </span>
+          </div>
+          <h3 className="truncate text-lg font-medium text-white">{application.company}</h3>
+          <p className="mt-0.5 text-sm text-muted">{application.role}</p>
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            onClick={onEdit}
+            aria-label={`Edit ${application.company} application`}
+            title="Edit"
+            className="grid h-8 w-8 place-items-center rounded-full border border-transparent text-white/35 transition hover:border-white/10 hover:bg-white/5 hover:text-white"
+          >
+            <Pencil className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={onDelete}
+            aria-label={`Delete ${application.company} application`}
+            title="Delete"
+            className="grid h-8 w-8 place-items-center rounded-full border border-transparent text-white/35 transition hover:border-rose-400/20 hover:bg-rose-400/10 hover:text-rose-300"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </div>
+
+      <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs text-white/50">
+        {application.location && (
+          <span className="inline-flex items-center gap-1.5"><MapPin className="h-3.5 w-3.5 text-white/30" />{application.location}</span>
+        )}
+        {application.source && (
+          <span className="inline-flex items-center gap-1.5"><Briefcase className="h-3.5 w-3.5 text-white/30" />{application.source}</span>
+        )}
+        {application.applied_date && (
+          <span className="inline-flex items-center gap-1.5"><CalendarDays className="h-3.5 w-3.5 text-white/30" />Applied {formatDate(application.applied_date)}</span>
+        )}
+        {application.next_step_date && (
+          <span className={`inline-flex items-center gap-1.5 ${nextStepOverdue ? "text-rose-300" : nextStepToday ? "text-amber-200" : ""}`}>
+            <CalendarDays className="h-3.5 w-3.5 opacity-60" />
+            Next: {formatDate(application.next_step_date)}{nextStepOverdue ? " (overdue)" : nextStepToday ? " (today)" : ""}
+          </span>
+        )}
+      </div>
+
+      {application.resume_label && (
+        <div className="mt-3 inline-flex w-fit max-w-full items-center gap-1.5 rounded-full border border-white/10 bg-bg/60 px-3 py-1.5 text-[11px] text-white/55">
+          <FileText className="h-3.5 w-3.5 shrink-0 text-[#a0cfff]/70" />
+          <span className="truncate">{application.resume_label}</span>
+        </div>
+      )}
+
+      {application.notes && (
+        <p className="mt-3 line-clamp-3 whitespace-pre-line text-xs leading-5 text-white/45">{application.notes}</p>
+      )}
+
+      <div className="mt-4 flex items-center justify-between gap-3 border-t border-white/[.06] pt-4">
+        {application.job_url ? (
+          <a
+            href={application.job_url}
+            target="_blank"
+            rel="noreferrer noopener"
+            className="inline-flex items-center gap-1.5 text-xs text-[#a0cfff] transition hover:text-white"
+          >
+            View job posting <ArrowUpRight className="h-3.5 w-3.5" />
+          </a>
+        ) : (
+          <span className="text-xs text-white/25">No job link saved</span>
+        )}
+        <span className="text-[10px] uppercase tracking-[.12em] text-white/25">
+          Updated {formatDate(application.updated_at)}
+        </span>
+      </div>
+    </article>
+  );
+}
+
+// ─── Dashboard ───────────────────────────────────────────────────────────────
+
+function Dashboard({ email, onLoggedOut }: { email: string; onLoggedOut: () => void }) {
+  const [applications, setApplications] = useState<Application[]>([]);
+  const [loadingApps, setLoadingApps] = useState(true);
+  const [appsError, setAppsError] = useState("");
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"all" | ApplicationStatus>("all");
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<Application | null>(null);
+  const [presetProjectId, setPresetProjectId] = useState<string | undefined>(undefined);
+  const [deleteTarget, setDeleteTarget] = useState<Application | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [toast, setToast] = useState<Toast | null>(null);
+
+  const [overleafStatus, setOverleafStatus] = useState<OverleafStatus | null>(null);
+  const [projects, setProjects] = useState<OverleafProject[]>([]);
+  const [overleafLoading, setOverleafLoading] = useState(true);
+  const [overleafReload, setOverleafReload] = useState(0);
+  const [projectsError, setProjectsError] = useState("");
+  const [pullingId, setPullingId] = useState<string | null>(null);
+  const [overleafNote, setOverleafNote] = useState<Toast | null>(null);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  const loadApplications = useCallback(async () => {
+    setLoadingApps(true);
+    setAppsError("");
+    try {
+      const data = await apiRequest<{ applications: Application[] }>("/api/applications");
+      setApplications(data.applications ?? []);
+    } catch (err) {
+      const message = errMessage(err);
+      if (/not authenticated/i.test(message)) {
+        onLoggedOut();
+        return;
+      }
+      setAppsError(message);
+    } finally {
+      setLoadingApps(false);
+    }
+  }, [onLoggedOut]);
+
+  useEffect(() => {
+    void loadApplications();
+  }, [loadApplications]);
+
+  useEffect(() => {
+    let active = true;
+    setOverleafLoading(true);
+    setProjectsError("");
+    (async () => {
+      try {
+        const status = await apiRequest<OverleafStatus>("/api/overleaf/status");
+        if (!active) return;
+        setOverleafStatus(status);
+        if (status.configured && status.logged_in) {
+          try {
+            const data = await apiRequest<{ projects: OverleafProject[] }>("/api/overleaf/projects");
+            if (active) setProjects(data.projects ?? []);
+          } catch (err) {
+            if (active) {
+              setProjects([]);
+              setProjectsError(errMessage(err));
+            }
+          }
+        } else {
+          setProjects([]);
+        }
+      } catch (err) {
+        if (active) {
+          setOverleafStatus({ configured: false, logged_in: false, message: errMessage(err) });
+          setProjects([]);
+        }
+      } finally {
+        if (active) setOverleafLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [overleafReload]);
+
+  const stats = useMemo(() => {
+    const total = applications.length;
+    const inProgress = applications.filter((a) => a.status === "saved" || a.status === "applied").length;
+    const interviews = applications.filter((a) => a.status === "interview").length;
+    const offers = applications.filter((a) => a.status === "offer").length;
+    const active = applications.filter((a) => a.status !== "rejected" && a.status !== "withdrawn").length;
+    return { total, inProgress, interviews, offers, active };
+  }, [applications]);
+
+  const counts = useMemo(() => {
+    const result: Record<string, number> = { all: applications.length };
+    for (const status of STATUS_ORDER) result[status] = 0;
+    for (const app of applications) result[app.status] = (result[app.status] ?? 0) + 1;
+    return result;
+  }, [applications]);
+
+  const filtered = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return applications.filter((app) => {
+      if (statusFilter !== "all" && app.status !== statusFilter) return false;
+      if (!term) return true;
+      return [app.company, app.role, app.location, app.source, app.notes, app.resume_label, STATUS_META[app.status]?.label ?? app.status]
+        .join(" ")
+        .toLowerCase()
+        .includes(term);
+    });
+  }, [applications, search, statusFilter]);
+
+  const openNew = (projectId?: string) => {
+    setEditing(null);
+    setPresetProjectId(projectId);
+    setModalOpen(true);
+  };
+
+  const openEdit = (application: Application) => {
+    setEditing(application);
+    setPresetProjectId(undefined);
+    setModalOpen(true);
+  };
+
+  const handleSaved = (saved: Application, isNew: boolean) => {
+    setApplications((prev) => (isNew ? [saved, ...prev] : prev.map((app) => (app.id === saved.id ? saved : app))));
+    setModalOpen(false);
+    setEditing(null);
+    setPresetProjectId(undefined);
+    setToast({ tone: "success", text: isNew ? `${saved.company} added to your tracker.` : `${saved.company} updated.` });
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      await apiRequest(`/api/applications/${deleteTarget.id}`, { method: "DELETE" });
+      setApplications((prev) => prev.filter((app) => app.id !== deleteTarget.id));
+      setToast({ tone: "success", text: `${deleteTarget.company} removed.` });
+      setDeleteTarget(null);
+    } catch (err) {
+      setToast({ tone: "error", text: errMessage(err) });
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const pullProject = async (project: OverleafProject) => {
+    setPullingId(project.project_id);
+    setOverleafNote(null);
+    try {
+      const data = await apiRequest<{ ok: boolean; files?: string[]; local_dir?: string }>("/api/overleaf/pull", {
+        method: "POST",
+        body: JSON.stringify({ project_id: project.project_id }),
+      });
+      setOverleafNote({
+        tone: "success",
+        text: `Pulled ${data.files?.length ?? 0} file(s) from “${project.name}” into ${data.local_dir ?? "projects/"}.`,
+      });
+    } catch (err) {
+      setOverleafNote({ tone: "error", text: errMessage(err) });
+    } finally {
+      setPullingId(null);
+    }
+  };
+
+  const logout = async () => {
+    try {
+      await apiRequest("/api/auth/logout", { method: "POST" });
+    } catch {
+      // Ignore and clear the local session view regardless.
+    }
+    onLoggedOut();
+  };
+
+  const statCards: { label: string; value: number; hint: string; icon: ReactNode }[] = [
+    { label: "Total tracked", value: stats.total, hint: "All applications", icon: <Briefcase className="h-4 w-4" /> },
+    { label: "In progress", value: stats.inProgress, hint: "Saved + applied", icon: <CalendarDays className="h-4 w-4" /> },
+    { label: "Interviews", value: stats.interviews, hint: "Active conversations", icon: <CheckCircle2 className="h-4 w-4" /> },
+    { label: "Offers", value: stats.offers, hint: "Ready to decide", icon: <Trophy className="h-4 w-4" /> },
+  ];
+
+  const windowsLoginCmd = "overleaf-resume-master\\.venv\\Scripts\\python.exe overleaf-resume-master\\scripts\\overleaf_login.py";
+
+  return (
+    <div className="relative min-h-screen overflow-hidden bg-bg text-text-primary">
+      <div className="accent-gradient pointer-events-none absolute -right-52 top-[-10rem] h-[34rem] w-[34rem] rounded-full opacity-[.09] blur-[170px]" />
+      <div className="noise pointer-events-none absolute inset-0" />
+
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-bg/80 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-4 px-5 py-3.5 md:px-8">
+          <div className="flex min-w-0 items-center gap-3">
+            <a href="/" aria-label="Back to portfolio" className="group grid h-10 w-10 shrink-0 place-items-center rounded-full accent-gradient">
+              <span className="grid h-[38px] w-[38px] place-items-center rounded-full bg-bg font-display text-sm italic transition group-hover:scale-90">DG</span>
+            </a>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-medium leading-tight">Application Tracker</p>
+              <p className="truncate text-[10px] uppercase tracking-[.2em] text-muted">Private admin</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 sm:gap-3">
+            <span className="hidden max-w-[210px] truncate text-xs text-white/40 md:inline">{email}</span>
+            <a
+              href="/"
+              className="hidden items-center gap-1.5 rounded-full border border-white/10 px-4 py-2 text-xs text-white/60 transition hover:border-white/25 hover:text-white sm:inline-flex"
+            >
+              Portfolio <ArrowUpRight className="h-3.5 w-3.5" />
+            </a>
+            <button
+              type="button"
+              onClick={() => void logout()}
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-4 py-2 text-xs text-white/60 transition hover:border-rose-400/25 hover:bg-rose-400/10 hover:text-rose-200"
+            >
+              <LogOut className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Sign out</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="relative z-10 mx-auto max-w-[1280px] px-5 py-10 md:px-8 md:py-14">
+        {/* Intro */}
+        <div className="mb-10 flex flex-col justify-between gap-6 md:flex-row md:items-end">
+          <div>
+            <div className="mb-4 flex items-center gap-3">
+              <span className="h-px w-8 bg-stroke" />
+              <span className="text-[10px] uppercase tracking-[.35em] text-muted">Job search command center</span>
+            </div>
+            <h1 className="text-4xl font-light tracking-[-.045em] md:text-6xl">
+              Track every <span className="font-display italic">application.</span>
+            </h1>
+            <p className="mt-4 max-w-xl text-sm leading-7 text-muted">
+              Keep roles, statuses, follow-ups, and the exact resume version you sent in one place.
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => exportCsv(applications)}
+              disabled={applications.length === 0}
+              className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-surface/60 px-5 py-3 text-xs text-white/65 transition hover:border-white/25 hover:text-white disabled:cursor-not-allowed disabled:opacity-35"
+            >
+              <Download className="h-3.5 w-3.5" /> Export CSV
+            </button>
+            <button
+              type="button"
+              onClick={() => openNew()}
+              className="gradient-border inline-flex items-center gap-2 rounded-full bg-text-primary px-6 py-3 text-sm text-bg transition duration-300 hover:scale-[1.03]"
+            >
+              <Plus className="h-4 w-4" /> Add application
+            </button>
+          </div>
+        </div>
+
+        {/* Stats */}
+        <div className="mb-9 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {statCards.map((card) => (
+            <div key={card.label} className="rounded-2xl border border-stroke bg-surface/50 p-5">
+              <div className="mb-4 flex items-center justify-between">
+                <span className="text-[10px] uppercase tracking-[.2em] text-muted">{card.label}</span>
+                <span className="grid h-8 w-8 place-items-center rounded-full border border-white/10 bg-white/[.03] text-[#a0cfff]/80">{card.icon}</span>
+              </div>
+              <p className="font-display text-4xl italic leading-none md:text-5xl">{card.value}</p>
+              <p className="mt-2 text-[10px] uppercase tracking-[.14em] text-white/30">{card.hint}</p>
+            </div>
+          ))}
+        </div>
+
+        {/* Toolbar */}
+        <div className="mb-5 flex flex-col gap-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="relative w-full sm:max-w-sm">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/30" />
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search company, role, notes…"
+                aria-label="Search applications"
+                className={`${FIELD_CLASS} rounded-full py-2.5 pl-10 pr-9`}
+              />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch("")}
+                  aria-label="Clear search"
+                  className="absolute right-3 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-full text-white/35 transition hover:bg-white/10 hover:text-white"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+            <div className="flex items-center gap-2 text-xs text-white/35">
+              <span>{filtered.length} of {applications.length} shown</span>
+              <button
+                type="button"
+                onClick={() => void loadApplications()}
+                aria-label="Refresh applications"
+                title="Refresh"
+                className="grid h-8 w-8 place-items-center rounded-full border border-white/10 text-white/45 transition hover:border-white/25 hover:text-white"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${loadingApps ? "animate-spin" : ""}`} />
+              </button>
+            </div>
+          </div>
+
+          <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <button
+              type="button"
+              onClick={() => setStatusFilter("all")}
+              className={`shrink-0 rounded-full border px-3.5 py-1.5 text-[11px] transition ${
+                statusFilter === "all" ? "border-[#89aacc]/50 bg-[#102136] text-white" : "border-white/10 bg-white/[.03] text-white/50 hover:text-white"
+              }`}
+            >
+              All <span className="ml-1 text-white/35">{counts.all ?? 0}</span>
+            </button>
+            {STATUS_ORDER.map((value) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => setStatusFilter(value)}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[11px] transition ${
+                  statusFilter === value ? "border-[#89aacc]/50 bg-[#102136] text-white" : "border-white/10 bg-white/[.03] text-white/50 hover:text-white"
+                }`}
+              >
+                <span className={`h-1.5 w-1.5 rounded-full ${STATUS_META[value].dot}`} />
+                {STATUS_META[value].label} <span className="text-white/35">{counts[value] ?? 0}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Applications */}
+        {appsError && (
+          <div className="mb-5 flex items-start justify-between gap-4 rounded-2xl border border-rose-400/20 bg-rose-400/10 px-4 py-3.5 text-xs leading-5 text-rose-200">
+            <span className="flex items-start gap-2.5"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /> {appsError}</span>
+            <button type="button" onClick={() => void loadApplications()} className="shrink-0 underline underline-offset-2 hover:text-white">Retry</button>
+          </div>
+        )}
+
+        {loadingApps ? (
+          <div className="grid gap-4 lg:grid-cols-2">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="h-48 animate-pulse rounded-2xl border border-stroke bg-surface/40" />
+            ))}
+          </div>
+        ) : applications.length === 0 ? (
+          <div className="rounded-3xl border border-dashed border-white/15 bg-surface/30 px-6 py-16 text-center">
+            <span className="mx-auto mb-5 grid h-14 w-14 place-items-center rounded-full border border-white/10 bg-white/[.03] text-[#a0cfff]">
+              <Briefcase className="h-5 w-5" />
+            </span>
+            <h2 className="mb-2 text-xl font-medium">No applications tracked yet</h2>
+            <p className="mx-auto mb-7 max-w-md text-sm leading-6 text-muted">
+              Add the first role you&apos;re applying to, or the next one you&apos;re targeting. You can log the resume version and follow-up dates as you go.
+            </p>
+            <button
+              type="button"
+              onClick={() => openNew()}
+              className="gradient-border inline-flex items-center gap-2 rounded-full bg-text-primary px-6 py-3 text-sm text-bg transition duration-300 hover:scale-[1.03]"
+            >
+              <Plus className="h-4 w-4" /> Add your first application
+            </button>
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="rounded-3xl border border-dashed border-white/15 bg-surface/30 px-6 py-14 text-center">
+            <p className="mb-2 text-base font-medium">No applications match your filters</p>
+            <p className="mb-6 text-sm text-muted">Try a different search or status.</p>
+            <button
+              type="button"
+              onClick={() => { setSearch(""); setStatusFilter("all"); }}
+              className="rounded-full border border-white/10 px-5 py-2.5 text-xs text-white/65 transition hover:border-white/25 hover:text-white"
+            >
+              Clear filters
+            </button>
+          </div>
+        ) : (
+          <div className="grid gap-4 lg:grid-cols-2">
+            {filtered.map((application) => (
+              <ApplicationCard
+                key={application.id}
+                application={application}
+                onEdit={() => openEdit(application)}
+                onDelete={() => setDeleteTarget(application)}
+              />
+            ))}
+          </div>
+        )}
+
+        {/* Overleaf resume library */}
+        <section className="mt-12 rounded-3xl border border-stroke bg-surface/40 p-6 md:p-7">
+          <div className="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+            <div className="flex items-start gap-3">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-white/10 bg-white/[.03] text-[#a0cfff]">
+                <FileText className="h-4 w-4" />
+              </span>
+              <div>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <h2 className="text-lg font-medium">Resume library</h2>
+                  <span className="rounded-full border border-white/10 px-2.5 py-0.5 text-[9px] uppercase tracking-[.16em] text-white/40">Overleaf MCP</span>
+                </div>
+                <p className="mt-1 max-w-xl text-xs leading-5 text-muted">
+                  Pull resume source from Overleaf and link each version to the applications you send it to.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setOverleafReload((n) => n + 1)}
+              aria-label="Refresh Overleaf status"
+              className="inline-flex shrink-0 items-center gap-2 self-start rounded-full border border-white/10 px-4 py-2 text-xs text-white/55 transition hover:border-white/25 hover:text-white"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${overleafLoading ? "animate-spin" : ""}`} /> Refresh
+            </button>
+          </div>
+
+          {overleafLoading ? (
+            <div className="flex items-center gap-2.5 rounded-2xl border border-white/10 bg-bg/40 px-4 py-4 text-xs text-white/45">
+              <Loader2 className="h-4 w-4 animate-spin" /> Checking Overleaf connection…
+            </div>
+          ) : overleafStatus?.configured && overleafStatus.logged_in ? (
+            <>
+              <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-emerald-300/20 bg-emerald-400/10 px-3 py-1.5 text-[10px] uppercase tracking-[.14em] text-emerald-200">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-300" /> Connected to Overleaf
+              </div>
+
+              {projectsError && (
+                <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-rose-400/20 bg-rose-400/10 px-3.5 py-3 text-xs leading-5 text-rose-200">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /> {projectsError}
+                </div>
+              )}
+
+              {projects.length === 0 && !projectsError ? (
+                <p className="rounded-2xl border border-white/10 bg-bg/40 px-4 py-4 text-xs text-white/45">
+                  No Overleaf projects were found on this account.
+                </p>
+              ) : (
+                <div className="grid gap-3 md:grid-cols-2">
+                  {projects.map((project) => {
+                    const linked = applications.filter((app) => app.resume_project_id === project.project_id).length;
+                    const isPulling = pullingId === project.project_id;
+                    return (
+                      <div key={project.project_id} className="flex items-center justify-between gap-4 rounded-2xl border border-stroke bg-bg/50 p-4">
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium text-white">{project.name}</p>
+                          <p className="mt-1 truncate text-[10px] uppercase tracking-[.14em] text-white/30">
+                            {linked > 0 ? `Linked to ${linked} application${linked === 1 ? "" : "s"}` : `ID ${project.project_id}`}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => openNew(project.project_id)}
+                            className="hidden rounded-full border border-white/10 px-3.5 py-2 text-[11px] text-white/60 transition hover:border-white/25 hover:text-white sm:inline-flex"
+                          >
+                            Use
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void pullProject(project)}
+                            disabled={pullingId !== null}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[.04] px-3.5 py-2 text-[11px] text-white/70 transition hover:border-[#89aacc]/50 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+                          >
+                            {isPulling ? <Loader2 className="h-3 w-3 animate-spin" /> : <Download className="h-3 w-3" />}
+                            {isPulling ? "Pulling…" : "Pull"}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {overleafNote && (
+                <div
+                  className={`mt-4 flex items-start gap-2.5 rounded-xl border px-3.5 py-3 text-xs leading-5 ${
+                    overleafNote.tone === "success"
+                      ? "border-emerald-300/20 bg-emerald-400/10 text-emerald-200"
+                      : "border-rose-400/20 bg-rose-400/10 text-rose-200"
+                  }`}
+                >
+                  {overleafNote.tone === "success" ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" /> : <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />}
+                  <span className="break-words">{overleafNote.text}</span>
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="rounded-2xl border border-white/10 bg-bg/40 p-5">
+              <p className="mb-2 text-sm font-medium text-white/85">
+                {overleafStatus?.configured ? "Overleaf session needed" : "Overleaf MCP not connected yet"}
+              </p>
+              <p className="mb-4 max-w-2xl text-xs leading-6 text-muted">
+                {overleafStatus?.message || "Overleaf integration is not configured."}
+              </p>
+              <div className="space-y-2 rounded-xl border border-white/10 bg-black/40 p-3.5 font-mono text-[11px] leading-5 text-white/60">
+                <p className="text-white/35"># one-time setup inside overleaf-resume-master</p>
+                <p>python -m venv .venv</p>
+                <p>.venv\Scripts\python -m pip install -r requirements.txt</p>
+                <p>.venv\Scripts\python -m playwright install chromium</p>
+                <p className="text-white/35"># log in once (opens a browser window)</p>
+                <p>{windowsLoginCmd}</p>
+              </div>
+              {projectsError && <p className="mt-3 text-xs text-rose-300">{projectsError}</p>}
+            </div>
+          )}
+        </section>
+
+        <p className="mt-10 text-center text-[10px] uppercase tracking-[.2em] text-white/20">
+          Dhruv Goel · private job application tracker
+        </p>
+      </main>
+
+      {modalOpen && (
+        <ApplicationModal
+          application={editing}
+          projects={projects}
+          presetProjectId={presetProjectId}
+          onClose={() => {
+            setModalOpen(false);
+            setEditing(null);
+            setPresetProjectId(undefined);
+          }}
+          onSaved={handleSaved}
+        />
+      )}
+
+      {deleteTarget && (
+        <DeleteConfirm
+          application={deleteTarget}
+          deleting={deleting}
+          onCancel={() => setDeleteTarget(null)}
+          onConfirm={() => void confirmDelete()}
+        />
+      )}
+
+      {toast && (
+        <div
+          role="status"
+          className={`fixed bottom-6 left-1/2 z-[220] flex max-w-[92vw] -translate-x-1/2 items-center gap-2.5 rounded-full border px-4 py-3 text-xs shadow-2xl backdrop-blur-xl ${
+            toast.tone === "success"
+              ? "border-emerald-300/20 bg-[#0d1a15]/95 text-emerald-200"
+              : "border-rose-400/20 bg-[#1a0d10]/95 text-rose-200"
+          }`}
+        >
+          {toast.tone === "success" ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : <AlertTriangle className="h-4 w-4 shrink-0" />}
+          <span>{toast.text}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Entry ───────────────────────────────────────────────────────────────────
+
+export default function AdminPortal() {
+  const [authState, setAuthState] = useState<"checking" | "guest" | "authenticated">("checking");
+  const [email, setEmail] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const data = await apiRequest<{ authenticated: boolean; email: string | null }>("/api/auth/me");
+        if (!active) return;
+        if (data.authenticated && data.email) {
+          setEmail(data.email);
+          setAuthState("authenticated");
+        } else {
+          setAuthState("guest");
+        }
+      } catch {
+        if (active) setAuthState("guest");
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (authState === "checking") {
+    return (
+      <div className="grid min-h-screen place-items-center bg-bg text-text-primary">
+        <div className="flex flex-col items-center gap-4">
+          <Loader2 className="h-6 w-6 animate-spin text-[#89aacc]" />
+          <p className="text-[10px] uppercase tracking-[.3em] text-muted">Checking session…</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (authState === "guest") {
+    return (
+      <LoginScreen
+        onSuccess={(adminEmail) => {
+          setEmail(adminEmail);
+          setAuthState("authenticated");
+        }}
+      />
+    );
+  }
+
+  return (
+    <Dashboard
+      email={email}
+      onLoggedOut={() => {
+        setEmail("");
+        setAuthState("guest");
+      }}
+    />
+  );
+}
