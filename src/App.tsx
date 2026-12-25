@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowDownRight, ArrowRight, ArrowUpRight, Check, Menu, X } from "lucide-react";
+import { ArrowDownRight, ArrowRight, ArrowUpRight, Check, Download, Menu, RotateCcw, Sparkles, X } from "lucide-react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Hls from "hls.js";
@@ -8,6 +8,7 @@ import Hls from "hls.js";
 gsap.registerPlugin(ScrollTrigger);
 
 const VIDEO_SRC = "https://stream.mux.com/Aa02T7oM1wH5Mk5EEVDYhbZ1ChcdhRsS2m1NYyx4Ua1g.m3u8";
+const CV_URL = "/Dhruv_Goel_CV.pdf";
 
 const projects = [
   {
@@ -269,8 +270,9 @@ function Navbar() {
   );
 }
 
-function Hero({ ready }: { ready: boolean }) {
+function Hero({ ready, onAsk }: { ready: boolean; onAsk: (question: string) => void }) {
   const sectionRef = useRef<HTMLElement>(null);
+  const [question, setQuestion] = useState("");
   const roles = ["AI & GenAI Engineer", "Analyst (AI) @ KPMG", "Agentic Systems Builder"];
   const [role, setRole] = useState(0);
   useEffect(() => {
@@ -286,28 +288,65 @@ function Hero({ ready }: { ready: boolean }) {
     }, sectionRef);
     return () => ctx.revert();
   }, [ready]);
+  const submitQuestion = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const q = question.trim();
+    if (!q) return;
+    setQuestion("");
+    onAsk(q);
+  };
   return (
-    <section id="home" ref={sectionRef} className="relative flex min-h-screen items-center justify-center overflow-hidden px-6 text-center">
+    <section id="home" ref={sectionRef} className="relative flex min-h-screen items-center justify-center overflow-hidden px-5 py-24 text-center sm:px-6 md:py-28">
       <VideoBackground />
       <div className="absolute inset-0 bg-black/35" />
       <div className="absolute inset-x-0 bottom-0 h-64 bg-gradient-to-t from-bg via-bg/40 to-transparent" />
       <div className="noise pointer-events-none absolute inset-0" />
-      <div className="relative z-10 flex flex-col items-center pt-16">
-        <p className="blur-in mb-8 text-[10px] uppercase tracking-[.4em] text-white/55">AI &amp; GenAI Engineering · India</p>
-        <h1 className="name-reveal mb-6 font-display text-6xl italic leading-[.84] tracking-[-.04em] md:text-8xl lg:text-[8rem]">Dhruv Goel<span className="sr-only"> — AI &amp; GenAI Engineer at KPMG</span></h1>
+      <div className="relative z-10 flex w-full flex-col items-center pt-10 md:pt-16">
+        <p className="blur-in mb-6 text-[10px] uppercase tracking-[.4em] text-white/55 md:mb-8">AI &amp; GenAI Engineering · India</p>
+        <h1 className="name-reveal mb-5 font-display text-6xl italic leading-[.84] tracking-[-.04em] md:mb-6 md:text-8xl lg:text-[8rem]">Dhruv Goel<span className="sr-only"> — AI &amp; GenAI Engineer at KPMG</span></h1>
         <p className="blur-in mb-4 text-sm text-white/70 md:text-base">Analyst (AI Engineer) at <span className="inline-block font-display text-xl italic text-white md:text-2xl">KPMG</span></p>
-        <p className="blur-in mb-6 max-w-xs text-[10px] uppercase leading-5 tracking-[.25em] sm:max-w-none">
+        <p className="blur-in mb-5 max-w-xs text-[10px] uppercase leading-5 tracking-[.25em] sm:max-w-none md:mb-6">
           {roles.map((r, i) => (
             <span key={r} className={`transition-colors duration-700 ${i === role ? "text-white" : "text-white/35"}`}>{i > 0 ? " · " : ""}{r}</span>
           ))}
         </p>
-        <p className="blur-in mb-10 max-w-xl text-sm leading-7 text-white/55 md:text-base">I architect and ship full-stack AI products across multilingual RAG pipelines, Natural Language to SQL agents, relationship knowledge graphs, and agentic workflows.</p>
-        <div className="blur-in flex w-full max-w-sm flex-col gap-3 sm:w-auto sm:max-w-none sm:flex-row">
-          <a href="#work" className="gradient-border rounded-full bg-text-primary px-7 py-3.5 text-sm text-bg transition duration-300 hover:scale-105 hover:bg-bg hover:text-text-primary">See projects <ArrowDownRight className="ml-2 inline h-4 w-4" /></a>
-          <a href="https://wa.me/917838531201" target="_blank" rel="noreferrer" className="gradient-border rounded-full bg-bg/80 px-7 py-3.5 text-sm ring-1 ring-stroke transition duration-300 hover:scale-105">WhatsApp me</a>
+        <p className="blur-in mb-7 max-w-xl text-sm leading-7 text-white/55 md:mb-9 md:text-base">I architect and ship full-stack AI products across multilingual RAG pipelines, Natural Language to SQL agents, relationship knowledge graphs, and agentic workflows.</p>
+
+        <div className="blur-in w-full max-w-3xl">
+          <form
+            onSubmit={submitQuestion}
+            className="group relative flex items-center gap-2 rounded-2xl border border-white/15 bg-black/45 p-2 pl-4 text-left shadow-2xl shadow-black/50 backdrop-blur-xl transition duration-300 focus-within:border-[#89aacc]/70 focus-within:bg-black/60 focus-within:shadow-[0_0_0_1px_rgba(137,170,204,.25),0_24px_60px_rgba(0,0,0,.55)] sm:rounded-full sm:pl-5"
+          >
+            <Sparkles className="h-4 w-4 shrink-0 text-[#a0cfff] transition group-focus-within:scale-110" aria-hidden="true" />
+            <input
+              type="text"
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              aria-label="Ask Dhruv's Portfolio Assistant a question"
+              placeholder="Ask Dhruv's Portfolio Assistant anything — experience, projects, skills…"
+              className="min-w-0 flex-1 bg-transparent py-3 text-sm text-white outline-none placeholder:text-white/40"
+            />
+            <button
+              type="submit"
+              disabled={!question.trim()}
+              className="accent-gradient inline-flex shrink-0 items-center justify-center gap-2 rounded-full px-4 py-3 text-xs font-medium text-bg transition duration-300 hover:scale-[1.04] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100 sm:px-5"
+            >
+              <span className="hidden sm:inline">Ask AI</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </form>
+          <p className="mt-3 px-1 text-xs leading-5 text-white/50">
+            Chat with <span className="text-white/80">Dhruv's Portfolio Assistant</span> — it answers questions about Dhruv's experience, projects, and skills on his behalf.
+          </p>
+        </div>
+
+        <div className="blur-in mt-7 flex w-full max-w-sm flex-col gap-3 sm:w-auto sm:max-w-none sm:flex-row sm:items-center md:mt-8">
+          <a href="#work" className="gradient-border inline-flex items-center justify-center rounded-full bg-text-primary px-6 py-3.5 text-sm text-bg transition duration-300 hover:scale-105 hover:bg-bg hover:text-text-primary md:px-7">See projects <ArrowDownRight className="ml-2 h-4 w-4" /></a>
+          <a href={CV_URL} download="Dhruv_Goel_CV.pdf" className="gradient-border inline-flex items-center justify-center rounded-full bg-bg/80 px-6 py-3.5 text-sm ring-1 ring-stroke transition duration-300 hover:scale-105 md:px-7">Download CV <Download className="ml-2 h-4 w-4" /></a>
+          <a href="https://wa.me/917838531201" target="_blank" rel="noreferrer" className="gradient-border inline-flex items-center justify-center rounded-full bg-bg/80 px-6 py-3.5 text-sm ring-1 ring-stroke transition duration-300 hover:scale-105 md:px-7">WhatsApp me</a>
         </div>
       </div>
-      <div className="absolute bottom-7 left-1/2 z-10 flex -translate-x-1/2 flex-col items-center gap-3 text-[9px] uppercase tracking-[.3em] text-white/45">
+      <div className="absolute bottom-7 left-1/2 z-10 hidden -translate-x-1/2 flex-col items-center gap-3 text-[9px] uppercase tracking-[.3em] text-white/45 sm:flex">
         Scroll <span className="relative h-9 w-px overflow-hidden bg-white/20"><span className="animate-scroll-down absolute inset-x-0 top-0 h-1/2 accent-gradient" /></span>
       </div>
     </section>
@@ -638,126 +677,400 @@ function Footer() {
   );
 }
 
-// ─── Multi-Agent Portfolio Chatbot Widget ────────────────────────────────────
+// ─── Dhruv's Portfolio Assistant (AI Chat Widget) ─────────────────────────────
 
 type Message = { role: "user" | "assistant"; text: string };
 
-function renderInlineMarkdown(text: string) {
-  const tokenRegex = /(\[[^\]]+\]\([^)]+\)|\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g;
-  const parts = text.split(tokenRegex);
+const WELCOME_MESSAGE =
+  "Hi — I'm Dhruv's Portfolio Assistant. Ask me anything about Dhruv's experience, projects, or skills, and I'll answer on his behalf.";
 
-  return parts.map((part, idx) => {
-    const linkMatch = part.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
+const STARTER_QUESTIONS = [
+  "What does Dhruv do at KPMG?",
+  "Show me Dhruv's top projects",
+  "How can I contact Dhruv?",
+];
+
+const CHAT_ERROR_MESSAGE =
+  "I couldn't reach Dhruv's portfolio knowledge base just now. Please try again in a moment, or reach Dhruv directly via the Contact section.";
+
+function normalizeHref(raw: string): string {
+  const href = raw.trim();
+  if (/^(https?:|mailto:|tel:|#|\/)/i.test(href)) return href;
+  if (/^[\w.-]+\.[a-z]{2,}(\/.*)?$/i.test(href)) return `https://${href}`;
+  return "#";
+}
+
+// Token order matters: markdown links, inline code, bold (allowing nested italics), italics, bare URLs.
+const INLINE_TOKEN_SOURCE =
+  "\\[([^\\]]+)\\]\\(([^)]+)\\)|`([^`\\n]+)`|\\*\\*(?:(?:\\*[^*\\n]+\\*)|[^*\\n])+?\\*\\*|\\*(?!\\s)[^*\\n]+?\\*|https?:\\/\\/[^\\s<)]+";
+
+function cleanPlainText(value: string): string {
+  // Never leak raw markdown markers when the model forgets to close **bold** or *italic*.
+  return value
+    .replace(/\*{2,}/g, "")
+    .replace(/(^|[^\s])\*/g, "$1")
+    .replace(/\*([^\s]|$)/g, "$1");
+}
+
+function renderInlineMarkdown(text: string, depth = 0): React.ReactNode[] {
+  if (depth > 4) return [text];
+  const source = text.replace(/\\([*_`|])/g, "$1");
+  const regex = new RegExp(INLINE_TOKEN_SOURCE, "g");
+  const nodes: React.ReactNode[] = [];
+  let lastIndex = 0;
+  let key = 0;
+  let match: RegExpExecArray | null;
+
+  const pushPlain = (value: string) => {
+    const cleaned = cleanPlainText(value);
+    if (cleaned) nodes.push(<span key={`text-${key++}`}>{cleaned}</span>);
+  };
+
+  while ((match = regex.exec(source)) !== null) {
+    const token = match[0];
+    if (match.index > lastIndex) pushPlain(source.slice(lastIndex, match.index));
+    lastIndex = regex.lastIndex;
+
+    const linkMatch = token.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
     if (linkMatch) {
-      const [, label, href] = linkMatch;
-      const isSectionLink = href.startsWith("/#") || href.startsWith("#");
-      const hash = href.startsWith("/#") ? href.slice(1) : href;
-      return (
+      const [, label, rawHref] = linkMatch;
+      const href = normalizeHref(rawHref);
+      const isSectionLink = rawHref.trim().startsWith("/#") || rawHref.trim().startsWith("#");
+      const hash = rawHref.trim().startsWith("/#") ? rawHref.trim().slice(1) : rawHref.trim();
+      nodes.push(
         <a
-          key={idx}
+          key={`link-${key++}`}
           href={isSectionLink ? hash : href}
           target={isSectionLink ? undefined : "_blank"}
-          rel={isSectionLink ? undefined : "noreferrer"}
+          rel={isSectionLink ? undefined : "noreferrer noopener"}
           onClick={(e) => {
             if (isSectionLink) {
               e.preventDefault();
               document.querySelector(hash)?.scrollIntoView({ behavior: "smooth" });
             }
           }}
-          className="underline decoration-[#89aacc]/70 underline-offset-2 text-[#a0cfff] hover:text-white transition"
+          className="font-medium text-[#a0cfff] underline decoration-[#89aacc]/60 underline-offset-2 transition hover:text-white"
         >
-          {label}
+          {renderInlineMarkdown(label, depth + 1)}
         </a>
       );
+      continue;
     }
-    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
-      return <strong key={idx} className="font-semibold text-white">{part.slice(2, -2)}</strong>;
-    }
-    if (part.startsWith("*") && part.endsWith("*") && part.length > 2) {
-      return <em key={idx} className="italic">{part.slice(1, -1)}</em>;
-    }
-    if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
-      return (
-        <code key={idx} className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[12px] text-[#a0cfff]">
-          {part.slice(1, -1)}
+
+    if (token.startsWith("`") && token.endsWith("`") && token.length > 2) {
+      nodes.push(
+        <code key={`code-${key++}`} className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[11.5px] text-[#cfe4fa]">
+          {token.slice(1, -1)}
         </code>
       );
+      continue;
     }
-    return <span key={idx}>{part}</span>;
-  });
+
+    if (token.startsWith("**") && token.endsWith("**") && token.length > 4) {
+      nodes.push(
+        <strong key={`bold-${key++}`} className="font-semibold text-white">
+          {renderInlineMarkdown(token.slice(2, -2), depth + 1)}
+        </strong>
+      );
+      continue;
+    }
+
+    if (token.startsWith("*") && token.endsWith("*") && token.length > 2) {
+      nodes.push(
+        <em key={`em-${key++}`} className="italic text-white/90">
+          {renderInlineMarkdown(token.slice(1, -1), depth + 1)}
+        </em>
+      );
+      continue;
+    }
+
+    if (/^https?:\/\//.test(token)) {
+      nodes.push(
+        <a
+          key={`url-${key++}`}
+          href={token}
+          target="_blank"
+          rel="noreferrer noopener"
+          className="break-all font-medium text-[#a0cfff] underline decoration-[#89aacc]/60 underline-offset-2 transition hover:text-white"
+        >
+          {token}
+        </a>
+      );
+      continue;
+    }
+
+    pushPlain(token);
+  }
+
+  if (lastIndex < source.length) pushPlain(source.slice(lastIndex));
+  return nodes;
+}
+
+type ListEntry = { indent: number; ordered: boolean; text: string };
+type ColumnAlign = "left" | "center" | "right";
+
+const LIST_ITEM_REGEX = /^(\s*)([-*+•]|\d+[.)])\s+(.*)$/;
+
+function splitTableRow(line: string): string[] {
+  let row = line.trim();
+  if (row.startsWith("|")) row = row.slice(1);
+  if (row.endsWith("|")) row = row.slice(0, -1);
+  return row.split("|").map((cell) => cell.trim());
+}
+
+function isTableSeparator(line: string): boolean {
+  const row = line.trim();
+  if (!row.includes("-") || !row.includes("|")) return false;
+  return /^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?$/.test(row);
+}
+
+function alignClass(align: ColumnAlign): string {
+  if (align === "center") return "text-center";
+  if (align === "right") return "text-right";
+  return "text-left";
+}
+
+function renderMarkdownTable(header: string[], alignments: ColumnAlign[], rows: string[][], key: string) {
+  return (
+    <div key={key} className="my-2 overflow-x-auto rounded-xl border border-white/10">
+      <table className="w-full border-collapse text-left text-[12.5px] leading-5">
+        <thead>
+          <tr className="bg-white/[.07]">
+            {header.map((cell, ci) => (
+              <th
+                key={ci}
+                scope="col"
+                className={`break-words border-b border-white/10 px-3 py-2 align-top font-medium text-white/95 ${alignClass(alignments[ci] ?? "left")}`}
+              >
+                {renderInlineMarkdown(cell)}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, ri) => (
+            <tr key={ri} className="odd:bg-white/[.02]">
+              {header.map((_, ci) => (
+                <td
+                  key={ci}
+                  className={`break-words border-t border-white/[.07] px-3 py-2 align-top text-white/80 ${alignClass(alignments[ci] ?? "left")}`}
+                >
+                  {renderInlineMarkdown(row[ci] ?? "")}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function renderListTree(entries: ListEntry[], keyPrefix: string): React.ReactNode {
+  let index = 0;
+
+  const renderLevel = (indent: number, ordered: boolean): React.ReactNode[] => {
+    const items: React.ReactNode[] = [];
+    while (index < entries.length) {
+      const entry = entries[index];
+      if (entry.indent !== indent || entry.ordered !== ordered) break;
+      index++;
+      const children: React.ReactNode[] = [];
+      while (index < entries.length && entries[index].indent > indent) {
+        const childIndent = entries[index].indent;
+        const childOrdered = entries[index].ordered;
+        const childItems = renderLevel(childIndent, childOrdered);
+        if (childItems.length === 0) break;
+        children.push(
+          childOrdered ? (
+            <ol key={`${keyPrefix}-nested-${index}`} className="my-1 list-decimal space-y-1 pl-5 marker:text-[#89aacc]">
+              {childItems}
+            </ol>
+          ) : (
+            <ul key={`${keyPrefix}-nested-${index}`} className="my-1 list-disc space-y-1 pl-4 marker:text-[#89aacc]">
+              {childItems}
+            </ul>
+          )
+        );
+      }
+      items.push(
+        <li key={`${keyPrefix}-item-${index}`} className="pl-0.5">
+          {renderInlineMarkdown(entry.text)}
+          {children}
+        </li>
+      );
+    }
+    return items;
+  };
+
+  const roots: React.ReactNode[] = [];
+  let count = 0;
+  while (index < entries.length) {
+    const start = index;
+    const indent = entries[index].indent;
+    const ordered = entries[index].ordered;
+    const items = renderLevel(indent, ordered);
+    if (index === start) {
+      index++;
+      continue;
+    }
+    roots.push(
+      ordered ? (
+        <ol key={`${keyPrefix}-ol-${count++}`} className="my-1 list-decimal space-y-1 pl-5 marker:text-[#89aacc]">
+          {items}
+        </ol>
+      ) : (
+        <ul key={`${keyPrefix}-ul-${count++}`} className="my-1 list-disc space-y-1 pl-4 marker:text-[#89aacc]">
+          {items}
+        </ul>
+      )
+    );
+  }
+  return roots.length === 1 ? roots[0] : <>{roots}</>;
 }
 
 function ChatMarkdown({ text }: { text: string }) {
-  const lines = text.split(/\r?\n/);
+  const lines = text.replace(/\r\n?/g, "\n").split("\n");
   const blocks: React.ReactNode[] = [];
-  let listItems: string[] = [];
+  let listEntries: ListEntry[] = [];
+  let blockKey = 0;
+  const nextKey = (prefix: string) => `${prefix}-${blockKey++}`;
 
-  const flushList = (keyPrefix: string) => {
-    if (listItems.length === 0) return;
+  const flushList = () => {
+    if (listEntries.length === 0) return;
+    const entries = listEntries;
+    listEntries = [];
     blocks.push(
-      <ul key={`${keyPrefix}-list`} className="my-1.5 list-disc space-y-1 pl-4">
-        {listItems.map((item, idx) => (
-          <li key={idx}>{renderInlineMarkdown(item)}</li>
-        ))}
-      </ul>
+      <div key={nextKey("list")} className="my-1.5">
+        {renderListTree(entries, `list-${blockKey}`)}
+      </div>
     );
-    listItems = [];
   };
 
-  lines.forEach((rawLine, idx) => {
-    const line = rawLine.trim();
-    if (!line) {
-      flushList(`empty-${idx}`);
-      return;
-    }
-    if (line.startsWith("### ")) {
-      flushList(`h3-${idx}`);
-      blocks.push(<h4 key={idx} className="mt-2 mb-1 text-xs font-semibold uppercase tracking-wider text-white/90">{renderInlineMarkdown(line.slice(4))}</h4>);
-      return;
-    }
-    if (line.startsWith("## ")) {
-      flushList(`h2-${idx}`);
-      blocks.push(<h3 key={idx} className="mt-2 mb-1 text-sm font-semibold text-white">{renderInlineMarkdown(line.slice(3))}</h3>);
-      return;
-    }
-    if (line.startsWith("- ") || line.startsWith("* ")) {
-      listItems.push(line.slice(2));
-      return;
-    }
-    flushList(`p-${idx}`);
-    blocks.push(<p key={idx} className="my-1 first:mt-0 last:mb-0">{renderInlineMarkdown(line)}</p>);
-  });
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i];
+    const line = raw.trim();
 
-  flushList("end");
-  return <div className="space-y-1">{blocks}</div>;
+    // Fenced code block
+    if (line.startsWith("```")) {
+      flushList();
+      const codeLines: string[] = [];
+      i++;
+      while (i < lines.length && !lines[i].trim().startsWith("```")) {
+        codeLines.push(lines[i]);
+        i++;
+      }
+      blocks.push(
+        <pre key={nextKey("code")} className="my-1.5 overflow-x-auto rounded-xl border border-white/10 bg-black/50 p-3 text-[11.5px] leading-5 text-[#cfe4fa]">
+          <code className="font-mono">{codeLines.join("\n")}</code>
+        </pre>
+      );
+      continue;
+    }
+
+    if (!line) {
+      // Keep a list together when the model leaves blank lines between bullet items.
+      let j = i + 1;
+      while (j < lines.length && !lines[j].trim()) j++;
+      if (listEntries.length > 0 && j < lines.length && LIST_ITEM_REGEX.test(lines[j])) continue;
+      flushList();
+      continue;
+    }
+
+    if (/^(-{3,}|\*{3,}|_{3,})$/.test(line)) {
+      flushList();
+      blocks.push(<hr key={nextKey("hr")} className="my-2.5 border-white/10" />);
+      continue;
+    }
+
+    // GitHub-style markdown table
+    if (line.includes("|") && i + 1 < lines.length && isTableSeparator(lines[i + 1])) {
+      flushList();
+      const header = splitTableRow(line);
+      const separator = splitTableRow(lines[i + 1]);
+      const alignments: ColumnAlign[] = header.map((_, ci) => {
+        const cell = separator[ci] ?? "";
+        if (cell.startsWith(":") && cell.endsWith(":")) return "center";
+        if (cell.endsWith(":")) return "right";
+        return "left";
+      });
+      i += 2;
+      const rows: string[][] = [];
+      while (i < lines.length) {
+        const rowLine = lines[i].trim();
+        if (!rowLine || !rowLine.includes("|")) break;
+        if (isTableSeparator(rowLine)) {
+          i++;
+          continue;
+        }
+        rows.push(splitTableRow(rowLine));
+        i++;
+      }
+      i--;
+      blocks.push(renderMarkdownTable(header, alignments, rows, nextKey("table")));
+      continue;
+    }
+
+    // Headings
+    const heading = line.match(/^(#{1,6})\s+(.*?)\s*#*$/);
+    if (heading) {
+      flushList();
+      const level = heading[1].length;
+      const content = renderInlineMarkdown(heading[2]);
+      if (level <= 2) {
+        blocks.push(<h3 key={nextKey("h")} className="mb-1 mt-2.5 text-sm font-semibold text-white first:mt-0">{content}</h3>);
+      } else if (level === 3) {
+        blocks.push(<h4 key={nextKey("h")} className="mb-1 mt-2.5 text-[13px] font-semibold text-white/95 first:mt-0">{content}</h4>);
+      } else {
+        blocks.push(<h5 key={nextKey("h")} className="mb-1 mt-2 text-[10px] font-semibold uppercase tracking-[.14em] text-white/60 first:mt-0">{content}</h5>);
+      }
+      continue;
+    }
+
+    // Blockquote
+    if (line.startsWith("> ")) {
+      flushList();
+      blocks.push(
+        <blockquote key={nextKey("quote")} className="my-1.5 border-l-2 border-[#89aacc]/60 pl-3 text-white/70">
+          {renderInlineMarkdown(line.slice(2))}
+        </blockquote>
+      );
+      continue;
+    }
+
+    // Lists
+    const listMatch = raw.match(LIST_ITEM_REGEX);
+    if (listMatch) {
+      const indent = listMatch[1].replace(/\t/g, "    ").length;
+      const marker = listMatch[2];
+      listEntries.push({ indent, ordered: /\d/.test(marker), text: listMatch[3] });
+      continue;
+    }
+
+    // Paragraph
+    flushList();
+    blocks.push(
+      <p key={nextKey("p")} className="my-1.5 first:mt-0 last:mb-0">
+        {renderInlineMarkdown(line)}
+      </p>
+    );
+  }
+
+  flushList();
+  return <div className="space-y-0.5">{blocks}</div>;
 }
 
-function ChatWidget() {
-  const [open, setOpen] = useState(false);
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      role: "assistant",
-      text: "Hey! I'm Dhruv's AI assistant — powered by a multi-agent system. Ask me anything about his work, skills, or projects.",
-    },
-  ]);
-  const [input, setInput] = useState("");
+function usePortfolioChat() {
+  const [messages, setMessages] = useState<Message[]>([{ role: "assistant", text: WELCOME_MESSAGE }]);
   const [loading, setLoading] = useState(false);
-  const bottomRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const loadingRef = useRef(false);
 
-  useEffect(() => {
-    if (open) {
-      bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-      setTimeout(() => inputRef.current?.focus(), 150);
-    }
-  }, [open, messages]);
-
-  const send = async () => {
-    const q = input.trim();
-    if (!q || loading) return;
-    setInput("");
-    setMessages((prev) => [...prev, { role: "user", text: q }]);
+  const ask = useCallback(async (raw: string) => {
+    const q = raw.trim();
+    if (!q || loadingRef.current) return;
+    loadingRef.current = true;
     setLoading(true);
+    setMessages((prev) => [...prev, { role: "user", text: q }]);
     try {
       const res = await fetch("/chat", {
         method: "POST",
@@ -767,29 +1080,76 @@ function ChatWidget() {
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
-      setMessages((prev) => [...prev, { role: "assistant", text: data.response }]);
+      const answer =
+        typeof data?.response === "string" && data.response.trim()
+          ? data.response
+          : "I don't have an answer for that just yet — try asking about Dhruv's experience, projects, or skills.";
+      setMessages((prev) => [...prev, { role: "assistant", text: answer }]);
     } catch {
-      setMessages((prev) => [
-        ...prev,
-        { role: "assistant", text: "Something went wrong — the agents might still be spinning up. Try again in a moment." },
-      ]);
+      setMessages((prev) => [...prev, { role: "assistant", text: CHAT_ERROR_MESSAGE }]);
     } finally {
+      loadingRef.current = false;
       setLoading(false);
     }
+  }, []);
+
+  const reset = useCallback(() => {
+    if (loadingRef.current) return;
+    setMessages([{ role: "assistant", text: WELCOME_MESSAGE }]);
+  }, []);
+
+  return { messages, loading, ask, reset };
+}
+
+function ChatWidget({
+  open,
+  onOpenChange,
+  messages,
+  loading,
+  onAsk,
+  onReset,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  messages: Message[];
+  loading: boolean;
+  onAsk: (question: string) => void;
+  onReset: () => void;
+}) {
+  const [input, setInput] = useState("");
+  const messagesRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const scroller = messagesRef.current;
+    if (scroller) scroller.scrollTop = scroller.scrollHeight;
+  }, [open, messages, loading]);
+
+  useEffect(() => {
+    if (!open) return;
+    const timer = window.setTimeout(() => inputRef.current?.focus(), 150);
+    return () => window.clearTimeout(timer);
+  }, [open]);
+
+  const send = (text?: string) => {
+    const q = (text ?? input).trim();
+    if (!q || loading) return;
+    if (text === undefined) setInput("");
+    onAsk(q);
   };
 
-  const handleKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter") send();
-  };
+  const showStarters = messages.length === 1 && !loading;
 
   return (
     <>
-      {/* FAB */}
+      {/* Floating launcher */}
       <motion.button
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => onOpenChange(!open)}
         whileHover={{ scale: 1.08 }}
         whileTap={{ scale: 0.94 }}
-        aria-label="Toggle AI chatbot"
+        aria-label={open ? "Close Dhruv's Portfolio Assistant" : "Open Dhruv's Portfolio Assistant"}
+        aria-expanded={open}
         className="fixed bottom-6 right-6 z-[9000] flex h-14 w-14 items-center justify-center rounded-full bg-white text-bg shadow-2xl ring-1 ring-white/20 transition md:bottom-8 md:right-8"
       >
         <AnimatePresence mode="wait" initial={false}>
@@ -799,92 +1159,123 @@ function ChatWidget() {
             </motion.span>
           ) : (
             <motion.span key="chat" initial={{ rotate: 90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: -90, opacity: 0 }} transition={{ duration: 0.18 }}>
-              {/* chat bubble icon */}
-              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-              </svg>
+              <Sparkles className="h-5 w-5" />
             </motion.span>
           )}
         </AnimatePresence>
       </motion.button>
 
-      {/* Chat Panel */}
+      {/* Chat panel */}
       <AnimatePresence>
         {open && (
           <motion.div
             key="panel"
+            role="dialog"
+            aria-label="Dhruv's Portfolio Assistant"
             initial={{ opacity: 0, y: 24, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 24, scale: 0.96 }}
             transition={{ type: "spring", stiffness: 340, damping: 28 }}
-            className="fixed bottom-24 right-6 z-[8999] flex w-[min(92vw,400px)] flex-col overflow-hidden rounded-2xl border border-white/10 bg-[hsl(0,0%,8%)] shadow-[0_32px_80px_rgba(0,0,0,.8)] md:bottom-28 md:right-8"
-            style={{ maxHeight: "min(80vh, 580px)" }}
+            className="fixed bottom-24 right-4 z-[8999] flex w-[min(92vw,410px)] flex-col overflow-hidden rounded-2xl border border-white/10 bg-[hsl(0,0%,7%)] shadow-[0_32px_80px_rgba(0,0,0,.8)] md:bottom-28 md:right-8"
+            style={{ maxHeight: "min(78vh, 600px)" }}
           >
             {/* Header */}
-            <div className="flex items-center gap-3 border-b border-white/10 px-4 py-3">
-              <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10">
-                <span className="text-xs">🤖</span>
-                <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-[hsl(0,0%,8%)] bg-emerald-500" />
+            <div className="flex items-center gap-3 border-b border-white/10 px-4 py-3.5">
+              <div className="relative grid h-9 w-9 shrink-0 place-items-center rounded-full accent-gradient text-bg">
+                <span className="font-display text-sm italic leading-none">DG</span>
+                <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[hsl(0,0%,7%)] bg-emerald-500" />
               </div>
-              <div>
-                <p className="text-sm font-medium leading-none">Dhruv's AI Assistant</p>
-                <p className="mt-0.5 text-[10px] uppercase tracking-widest text-white/40">Multi-Agent · Powered by CrewAI</p>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium leading-none text-white">Dhruv's Portfolio Assistant</p>
+                <p className="mt-1 text-[10px] uppercase tracking-[.18em] text-white/40">Answers on Dhruv's behalf</p>
               </div>
+              {messages.length > 1 && (
+                <button
+                  onClick={onReset}
+                  disabled={loading}
+                  aria-label="Start a new chat"
+                  title="New chat"
+                  className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/10 text-white/50 transition hover:border-white/25 hover:text-white disabled:opacity-30"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                </button>
+              )}
             </div>
 
             {/* Messages */}
-            <div className="flex flex-1 flex-col gap-3 overflow-y-auto px-4 py-4" style={{ scrollbarWidth: "none" }}>
+            <div ref={messagesRef} className="chat-scroll flex flex-1 flex-col gap-3 overflow-y-auto px-4 py-4">
               {messages.map((m, i) => (
                 <div key={i} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
                   <div
-                    className={`max-w-[85%] rounded-xl px-3.5 py-2.5 text-sm leading-relaxed ${
+                    className={`min-w-0 break-words rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
                       m.role === "user"
-                        ? "bg-white text-bg"
-                        : "border border-white/10 bg-white/5 text-white/85"
+                        ? "max-w-[85%] rounded-br-md bg-white text-bg"
+                        : "max-w-[92%] rounded-bl-md border border-white/10 bg-white/[.045] text-white/85"
                     }`}
                   >
                     {m.role === "assistant" ? <ChatMarkdown text={m.text} /> : m.text}
                   </div>
                 </div>
               ))}
+
+              {showStarters && (
+                <div className="flex flex-wrap gap-2 pl-0.5">
+                  {STARTER_QUESTIONS.map((q) => (
+                    <button
+                      key={q}
+                      onClick={() => send(q)}
+                      className="rounded-full border border-white/10 bg-white/[.04] px-3 py-1.5 text-left text-[11px] leading-4 text-white/65 transition hover:border-[#89aacc]/50 hover:bg-[#102136] hover:text-white"
+                    >
+                      {q}
+                    </button>
+                  ))}
+                </div>
+              )}
+
               {loading && (
                 <div className="flex justify-start">
-                  <div className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-4 py-3">
+                  <div className="flex items-center gap-1.5 rounded-2xl rounded-bl-md border border-white/10 bg-white/[.045] px-4 py-3.5">
                     {[0, 1, 2].map((i) => (
                       <span
                         key={i}
                         className="h-1.5 w-1.5 rounded-full bg-white/50"
-                        style={{ animation: `bounce 1.2s ease-in-out ${i * 0.2}s infinite` }}
+                        style={{ animation: `chat-bounce 1.2s ease-in-out ${i * 0.2}s infinite` }}
                       />
                     ))}
                   </div>
                 </div>
               )}
-              <div ref={bottomRef} />
             </div>
 
             {/* Input */}
             <div className="border-t border-white/10 px-3 py-3">
-              <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 focus-within:border-white/25 transition">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  send();
+                }}
+                className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[.05] px-3 py-2 transition focus-within:border-[#89aacc]/50 focus-within:bg-white/[.07]"
+              >
                 <input
                   ref={inputRef}
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
-                  onKeyDown={handleKey}
-                  placeholder="Ask me anything about Dhruv…"
-                  className="flex-1 bg-transparent text-sm text-white outline-none placeholder:text-white/30"
+                  placeholder="Ask about Dhruv's work, skills, or experience…"
+                  aria-label="Message Dhruv's Portfolio Assistant"
+                  className="min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-white/30"
                   disabled={loading}
                 />
                 <button
-                  onClick={send}
+                  type="submit"
+                  aria-label="Send message"
                   disabled={!input.trim() || loading}
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white text-bg transition disabled:opacity-30 hover:scale-105"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-bg transition hover:scale-105 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:scale-100"
                 >
                   <ArrowRight className="h-3.5 w-3.5" />
                 </button>
-              </div>
-              <p className="mt-1.5 text-center text-[9px] uppercase tracking-widest text-white/20">
-                Multi-agent portfolio assistant
+              </form>
+              <p className="mt-1.5 text-center text-[9px] uppercase tracking-widest text-white/25">
+                AI assistant for Dhruv Goel · answers on his behalf
               </p>
             </div>
           </motion.div>
@@ -892,10 +1283,14 @@ function ChatWidget() {
       </AnimatePresence>
 
       <style>{`
-        @keyframes bounce {
+        @keyframes chat-bounce {
           0%, 80%, 100% { transform: translateY(0); opacity: 0.5; }
           40%            { transform: translateY(-6px); opacity: 1; }
         }
+        .chat-scroll { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.16) transparent; }
+        .chat-scroll::-webkit-scrollbar { width: 5px; }
+        .chat-scroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,.16); border-radius: 999px; }
+        .chat-scroll::-webkit-scrollbar-track { background: transparent; }
       `}</style>
     </>
   );
@@ -903,12 +1298,23 @@ function ChatWidget() {
 
 export default function App() {
   const [loading, setLoading] = useState(true);
+  const [chatOpen, setChatOpen] = useState(false);
+  const { messages, loading: chatLoading, ask, reset } = usePortfolioChat();
+
+  const askFromHero = useCallback(
+    (question: string) => {
+      setChatOpen(true);
+      void ask(question);
+    },
+    [ask]
+  );
+
   return (
     <>
       <AnimatePresence>{loading && <LoadingScreen onComplete={() => setLoading(false)} />}</AnimatePresence>
       <Navbar />
       <main>
-        <Hero ready={!loading} />
+        <Hero ready={!loading} onAsk={askFromHero} />
         <About />
         <Skills />
         <Works />
@@ -918,7 +1324,7 @@ export default function App() {
         <Explorations />
       </main>
       <Footer />
-      <ChatWidget />
+      <ChatWidget open={chatOpen} onOpenChange={setChatOpen} messages={messages} loading={chatLoading} onAsk={ask} onReset={reset} />
     </>
   );
 }

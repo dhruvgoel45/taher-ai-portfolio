@@ -16,7 +16,8 @@
       "phone": "+91-7838531201"
     },
     "RESUME / CV": {
-      "link": " `https://github.com/dhruvgoel45` "
+      "link": " https://dhruvgoel.dev/Dhruv_Goel_CV.pdf ",
+      "description": "Dhruv's CV is available as a downloadable PDF from the portfolio hero section."
     }
   },
   "skills": {
@@ -161,6 +162,10 @@
     {
       "question": "What is Dhruv's current role?",
       "answer": "Dhruv Goel is currently serving as an Analyst (AI Engineer) at KPMG in India (Sept 2025 - Present), building multilingual RAG chatbots, voice AI solutions, and React enterprise revamps."
+    },
+    {
+      "question": "How can I download Dhruv's CV?",
+      "answer": "You can download Dhruv's CV directly from the portfolio hero section, or via this link: https://dhruvgoel.dev/Dhruv_Goel_CV.pdf"
     }
   ]
 }

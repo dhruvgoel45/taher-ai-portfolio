@@ -11,6 +11,7 @@ from fastapi.responses import ORJSONResponse
 import tempfile
 import wave
 import io
+import re
 
 load_dotenv(override=True)
 os.environ.setdefault("GEMINI_API_KEY", os.getenv("GOOGLE_API_KEY", ""))
@@ -91,13 +92,27 @@ def _extract_crew_response(crew_response) -> str:
     except Exception:
         return str(getattr(crew_response, "raw", crew_response)).strip()
 
+def _normalize_short_phrase(text: str) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"[^a-z\s]", " ", text.lower())).strip()
+
 def is_greeting(text: str) -> bool:
-    greetings = ["hi", "hello", "hey", "good morning", "good afternoon", "good evening", "hi there", "hello there", "salam", "marhba"]
-    return any(text.lower().strip().startswith(greeting) for greeting in greetings)
+    # Match only real greeting-only messages so questions like "Hi, what has Dhruv built?" still reach the assistant.
+    cleaned = _normalize_short_phrase(text)
+    if not cleaned:
+        return False
+    return bool(re.fullmatch(
+        r"(hi|hello|hey|good morning|good afternoon|good evening|salam|marhaba|marhba)( there)?( dhruv)?( goel)?",
+        cleaned,
+    ))
 
 def is_goodbye(text: str) -> bool:
-    goodbyes = ["bye", "goodbye", "see you", "see ya", "bslama", "beslama", "au revoir"]
-    return any(text.lower().strip().startswith(goodbye) for goodbye in goodbyes)
+    cleaned = _normalize_short_phrase(text)
+    if not cleaned:
+        return False
+    return bool(re.fullmatch(
+        r"(bye|goodbye|see you|see ya|see you soon|bslama|beslama|au revoir|good night)( for now)?( dhruv)?",
+        cleaned,
+    ))
 
 @app.get("/health")
 async def health_check():
@@ -107,10 +122,21 @@ async def health_check():
 async def chat_endpoint(request: Request, chat_request: ChatRequest, response: Response):
     try:
         if is_greeting(chat_request.question):
-            return ChatResponse(response="Hi there! I'm your portfolio assistant. How can I help you today?")
+            return ChatResponse(
+                response=(
+                    "Hi — I'm Dhruv's Portfolio Assistant. I can tell you about Dhruv's experience, "
+                    "projects, technical skills, and background, or help you get in touch with him. "
+                    "What would you like to know?"
+                )
+            )
         
         if is_goodbye(chat_request.question):
-            return ChatResponse(response="Goodbye! Have a great day! Feel free to come back if you have more questions.")
+            return ChatResponse(
+                response=(
+                    "Thanks for stopping by! I'm Dhruv's Portfolio Assistant — feel free to come back "
+                    "anytime with questions about Dhruv's work, or reach out to him directly through the Contact section."
+                )
+            )
 
         # print("h1")
         user_id = request.cookies.get("user_id")
@@ -190,7 +216,10 @@ async def voice_chat_endpoint(request: Request, response: Response, audio_file: 
             
             if duration_seconds > 60:
                 return ChatResponse(
-                    response="Whoa, your audio message is so epic it could have its own movie trailer! 🎬 But my ears can only handle up to 1 minute of your beautiful voice. Can you trim it down to the highlights? I promise to give you my most brilliant response once you share the condensed version! ✨",
+                    response=(
+                        "Your voice note is longer than one minute. Please keep it under 60 seconds "
+                        "and I'll be glad to help with your question about Dhruv."
+                    ),
                 )
             
         except Exception as duration_error:
