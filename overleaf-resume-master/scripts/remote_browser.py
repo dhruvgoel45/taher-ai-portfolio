@@ -23,6 +23,7 @@ import asyncio
 import base64
 import json
 import sys
+import traceback
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -34,6 +35,14 @@ from playwright.async_api import async_playwright  # noqa: E402
 from overleaf_mcp import config  # noqa: E402
 
 VIEWPORT = {"width": 1280, "height": 800}
+# Cloud VMs (EC2, containers) often block Chromium's sandbox and have a tiny
+# /dev/shm. These standard headless flags keep Chromium stable there.
+CHROMIUM_ARGS = [
+    "--no-sandbox",
+    "--disable-setuid-sandbox",
+    "--disable-dev-shm-usage",
+    "--disable-gpu",
+]
 ALLOWED_KEYS = {
     "Enter",
     "Tab",
@@ -68,6 +77,12 @@ def _friendly_error(exc: Exception) -> str:
         return (
             "Server is missing system libraries for Chromium. Run "
             "`cd overleaf-resume-master && .venv/bin/python -m playwright install --with-deps chromium`, then try again."
+        )
+    if "target page, context or browser has been closed" in lowered or "browser has been closed" in lowered:
+        return (
+            "Chromium closed immediately on the server. Install its system libraries with "
+            "`cd overleaf-resume-master && .venv/bin/python -m playwright install --with-deps chromium`, "
+            "restart the backend, and try again. If it still fails, check overleaf-resume-master/.auth/remote_browser.log."
         )
     first_line = next((line.strip() for line in text.splitlines() if line.strip()), text)
     return first_line[:500]
@@ -168,7 +183,11 @@ class RemoteBrowser:
         self._closed = False
         self._playwright = await async_playwright().start()
         try:
-            self._browser = await self._playwright.chromium.launch(headless=True)
+            self._browser = await self._playwright.chromium.launch(
+                headless=True,
+                args=CHROMIUM_ARGS,
+                timeout=60000,
+            )
             self._context = await self._browser.new_context(
                 viewport=VIEWPORT,
                 device_scale_factor=1,
@@ -285,6 +304,8 @@ async def main() -> None:
                     raise ValueError("Unknown command.")
                 _emit({"id": request_id, "ok": True, **result})
             except Exception as exc:
+                traceback.print_exc(file=sys.stderr)
+                sys.stderr.flush()
                 _emit({"id": request_id, "ok": False, "error": _friendly_error(exc)})
     finally:
         await browser.close()

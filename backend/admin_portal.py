@@ -981,9 +981,13 @@ async def _launch_remote_browser_locked(base: Path, python_bin: Path, script: Pa
     _remote_browser_proc = proc
     try:
         return await _remote_browser_request_locked({"cmd": "start"}, timeout=75)
-    except HTTPException:
+    except HTTPException as exc:
+        log_tail = _remote_browser_log_tail()
         await _stop_remote_browser_locked()
-        raise
+        detail = exc.detail if isinstance(exc.detail, str) else str(exc.detail)
+        if log_tail and log_tail not in detail:
+            detail = f"{detail}\n\nBrowser log:\n{log_tail}"
+        raise HTTPException(status_code=exc.status_code, detail=detail) from exc
 
 
 async def _finalize_remote_snapshot_locked(data: dict[str, Any]) -> dict[str, Any]:

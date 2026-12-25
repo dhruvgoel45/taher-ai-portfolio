@@ -235,6 +235,7 @@ website dashboard and the MCP tools share one Overleaf session.
 | Service exits immediately on boot | Usually missing/bad `backend/.env`. Run `cd ~/taher-ai-portfolio/backend && .venv/bin/python -c "import api"` to see the error. |
 | Chat replies fail with 500 | Check API keys in `backend/.env` (Gemini/Mem0/Qdrant) and outbound internet access; check logs. |
 | Install killed / out of memory | Ensure swap exists (`free -h`; rerun setup script to create it). |
+| Overleaf sign-in says Chromium closed immediately | Install Chromium system libraries: `cd ~/taher-ai-portfolio/overleaf-resume-master && .venv/bin/python -m playwright install --with-deps chromium`, then `sudo systemctl restart portfolio-chatbot`. Check `overleaf-resume-master/.auth/remote_browser.log` if it persists. |
 | Disk quota exceeded / write failed extracting wheel in `/tmp` | `/tmp` is a small tmpfs on some images; the setup script now uses `$HOME/.uv-tmp` via `TMPDIR`. Free `/tmp` (`sudo rm -rf /tmp/.tmp*`) and rerun `bash deploy/setup-ec2.sh`. |
 | Disk full during install | `sudo apt-get clean`, `uv cache clean`, `rm -rf node_modules`, or grow the EBS volume. |
 | Port already in use | `sudo lsof -i :8500`; the systemd service owns it — stop any manual `python api.py` / `uvicorn` you started earlier. |
