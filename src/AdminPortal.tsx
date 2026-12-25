@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import type { FormEvent, ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { ChangeEvent, FormEvent, ReactNode } from "react";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -11,6 +11,7 @@ import {
   Eye,
   EyeOff,
   FileText,
+  KeyRound,
   Loader2,
   Lock,
   LogOut,
@@ -20,9 +21,11 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Settings,
   ShieldCheck,
   Trash2,
   Trophy,
+  Upload,
   X,
 } from "lucide-react";
 
@@ -48,8 +51,16 @@ type Application = {
 };
 
 type ApplicationForm = Omit<Application, "id" | "created_at" | "updated_at">;
-type OverleafStatus = { configured: boolean; logged_in: boolean; message: string };
+type OverleafStatus = {
+  configured: boolean;
+  logged_in: boolean;
+  message: string;
+  login_running?: boolean;
+  browser_launch_supported?: boolean;
+  login_log?: string;
+};
 type OverleafProject = { project_id: string; name: string };
+type SecurityStatus = { session_secret_configured: boolean; env_file_writable: boolean };
 type Toast = { tone: "success" | "error"; text: string };
 
 const STATUS_ORDER: ApplicationStatus[] = ["saved", "applied", "interview", "offer", "rejected", "withdrawn"];
@@ -72,6 +83,7 @@ const PRIORITY_META: Record<Priority, { label: string; badge: string }> = {
 const FIELD_CLASS =
   "w-full rounded-xl border border-white/10 bg-white/[.04] px-3.5 py-2.5 text-sm text-text-primary outline-none transition placeholder:text-white/25 focus:border-[#89aacc]/60 focus:bg-white/[.06]";
 const LABEL_CLASS = "mb-2 block text-[10px] uppercase tracking-[.18em] text-muted";
+const WINDOWS_LOGIN_CMD = "overleaf-resume-master\\.venv\\Scripts\\python.exe overleaf-resume-master\\scripts\\overleaf_login.py";
 
 function todayISO(): string {
   const now = new Date();
@@ -370,17 +382,18 @@ function ApplicationModal({
   const isEditing = Boolean(application);
 
   return (
-    <div
-      className="fixed inset-0 z-[200] flex items-start justify-center overflow-y-auto bg-black/75 px-4 py-8 backdrop-blur-sm sm:items-center"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
+    <div className="fixed inset-0 z-[200] overflow-y-auto bg-black/75 backdrop-blur-sm">
+      <div
+        className="flex min-h-full items-start justify-center px-4 py-6 sm:py-8"
+        onMouseDown={(event) => {
+          if (event.target === event.currentTarget) onClose();
+        }}
+      >
       <div
         role="dialog"
         aria-modal="true"
         aria-label={isEditing ? "Edit application" : "Add application"}
-        className="relative w-full max-w-2xl rounded-[26px] border border-white/10 bg-[#0c0c0e] p-6 shadow-[0_36px_100px_rgba(0,0,0,.8)] md:p-8"
+        className="relative my-auto w-full max-w-2xl rounded-[26px] border border-white/10 bg-[#0c0c0e] p-6 shadow-[0_36px_100px_rgba(0,0,0,.8)] md:p-8"
       >
         <div className="mb-7 flex items-start justify-between gap-4">
           <div>
@@ -593,6 +606,7 @@ function ApplicationModal({
           </div>
         </form>
       </div>
+      </div>
     </div>
   );
 }
@@ -754,6 +768,462 @@ function ApplicationCard({
   );
 }
 
+// ─── Admin setup modal ───────────────────────────────────────────────────────
+
+function SetupModal({
+  onClose,
+  onOverleafChanged,
+}: {
+  onClose: () => void;
+  onOverleafChanged: () => void;
+}) {
+  const [security, setSecurity] = useState<SecurityStatus | null>(null);
+  const [securityLoading, setSecurityLoading] = useState(true);
+  const [securityError, setSecurityError] = useState("");
+  const [rotating, setRotating] = useState(false);
+  const [securityNote, setSecurityNote] = useState<Toast | null>(null);
+
+  const [overleaf, setOverleaf] = useState<OverleafStatus | null>(null);
+  const [overleafLoading, setOverleafLoading] = useState(true);
+  const [startingBrowser, setStartingBrowser] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [overleafNote, setOverleafNote] = useState<Toast | null>(null);
+  const [loginRequested, setLoginRequested] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const loadOverleaf = useCallback(async () => {
+    setOverleafLoading(true);
+    try {
+      const status = await apiRequest<OverleafStatus>("/api/overleaf/status");
+      setOverleaf(status);
+      if (status.login_running) setLoginRequested(true);
+    } catch (err) {
+      setOverleaf({ configured: false, logged_in: false, message: errMessage(err) });
+    } finally {
+      setOverleafLoading(false);
+    }
+  }, []);
+
+  const loadSecurity = useCallback(async () => {
+    setSecurityLoading(true);
+    setSecurityError("");
+    try {
+      setSecurity(await apiRequest<SecurityStatus>("/api/admin/security"));
+    } catch (err) {
+      setSecurityError(errMessage(err));
+    } finally {
+      setSecurityLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadSecurity();
+    void loadOverleaf();
+  }, [loadSecurity, loadOverleaf]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [onClose]);
+
+  useEffect(() => {
+    if (!loginRequested) return;
+    let active = true;
+    const poll = async () => {
+      try {
+        const status = await apiRequest<OverleafStatus>("/api/overleaf/status");
+        if (!active) return;
+        setOverleaf(status);
+        if (status.logged_in) {
+          setLoginRequested(false);
+          setOverleafNote({ tone: "success", text: "Overleaf connected. Your resume library is ready." });
+          onOverleafChanged();
+        } else if (!status.login_running && status.login_log) {
+          setLoginRequested(false);
+          const lastLine = status.login_log.split("\n").filter(Boolean).slice(-1)[0] ?? "The login window closed before sign-in completed.";
+          setOverleafNote({ tone: "error", text: `Overleaf sign-in did not complete. ${lastLine}` });
+        }
+      } catch (err) {
+        if (active) {
+          setLoginRequested(false);
+          setOverleafNote({ tone: "error", text: errMessage(err) });
+        }
+      }
+    };
+    void poll();
+    const timer = window.setInterval(() => void poll(), 3000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [loginRequested, onOverleafChanged]);
+
+  const generateSecret = async () => {
+    setRotating(true);
+    setSecurityNote(null);
+    try {
+      const data = await apiRequest<{ ok: boolean; session_secret_configured: boolean; message: string }>(
+        "/api/admin/session-secret",
+        { method: "POST" },
+      );
+      setSecurity((prev) => ({
+        session_secret_configured: true,
+        env_file_writable: prev?.env_file_writable ?? true,
+      }));
+      setSecurityNote({ tone: "success", text: data.message });
+    } catch (err) {
+      setSecurityNote({ tone: "error", text: errMessage(err) });
+    } finally {
+      setRotating(false);
+    }
+  };
+
+  const openLoginBrowser = async () => {
+    setStartingBrowser(true);
+    setOverleafNote(null);
+    try {
+      const data = await apiRequest<{ started: boolean; message: string }>("/api/overleaf/login", { method: "POST" });
+      setLoginRequested(true);
+      setOverleafNote({ tone: "success", text: data.message });
+    } catch (err) {
+      setOverleafNote({ tone: "error", text: errMessage(err) });
+      void loadOverleaf();
+    } finally {
+      setStartingBrowser(false);
+    }
+  };
+
+  const uploadSessionFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setUploading(true);
+    setOverleafNote(null);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch("/api/overleaf/session", {
+        method: "POST",
+        credentials: "include",
+        body: formData,
+      });
+      let payload: unknown = null;
+      try {
+        payload = await res.json();
+      } catch {
+        payload = null;
+      }
+      if (!res.ok) {
+        const detail = (payload as { detail?: unknown } | null)?.detail;
+        throw new Error(typeof detail === "string" ? detail : `Upload failed (${res.status}).`);
+      }
+      const data = payload as { ok: boolean; logged_in: boolean; message: string };
+      if (data.logged_in) {
+        setLoginRequested(false);
+        setOverleafNote({ tone: "success", text: data.message || "Session file uploaded and verified." });
+        onOverleafChanged();
+        await loadOverleaf();
+      } else {
+        setOverleafNote({ tone: "error", text: data.message || "Session file saved, but Overleaf did not accept it." });
+        await loadOverleaf();
+      }
+    } catch (err) {
+      setOverleafNote({ tone: "error", text: errMessage(err) });
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const browserSupported = overleaf?.browser_launch_supported === true;
+  const overleafConnected = Boolean(overleaf?.configured && overleaf?.logged_in);
+  const waitingForBrowser = loginRequested && !overleafConnected;
+
+  const copyToClipboard = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // Clipboard access can be blocked; the command is still visible to copy manually.
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-[200] overflow-y-auto bg-black/75 backdrop-blur-sm">
+      <div
+        className="flex min-h-full items-start justify-center px-4 py-6 sm:py-8"
+        onMouseDown={(event) => {
+          if (event.target === event.currentTarget) onClose();
+        }}
+      >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Admin setup"
+        className="relative my-auto w-full max-w-2xl rounded-[26px] border border-white/10 bg-[#0c0c0e] p-6 shadow-[0_36px_100px_rgba(0,0,0,.8)] md:p-8"
+      >
+        <div className="mb-7 flex items-start justify-between gap-4">
+          <div>
+            <p className="mb-2 flex items-center gap-2 text-[10px] uppercase tracking-[.3em] text-muted">
+              <Settings className="h-3.5 w-3.5" /> Admin setup
+            </p>
+            <h2 className="text-2xl font-light tracking-[-.03em] md:text-3xl">
+              Security &amp; <span className="font-display italic">connections.</span>
+            </h2>
+            <p className="mt-2 text-sm leading-6 text-muted">
+              Generate your session signing secret and connect Overleaf without touching the command line.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close admin setup"
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/10 text-white/50 transition hover:border-white/25 hover:text-white"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="space-y-5">
+          {/* Session secret */}
+          <section className="rounded-2xl border border-stroke bg-surface/40 p-5">
+            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+              <div className="flex items-start gap-3">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-white/10 bg-white/[.03] text-[#a0cfff]">
+                  <KeyRound className="h-4 w-4" />
+                </span>
+                <div>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <h3 className="text-base font-medium">Session signing secret</h3>
+                    {!securityLoading && security && (
+                      <span
+                        className={`rounded-full border px-2.5 py-0.5 text-[9px] uppercase tracking-[.14em] ${
+                          security.session_secret_configured
+                            ? "border-emerald-300/20 bg-emerald-400/10 text-emerald-200"
+                            : "border-amber-300/20 bg-amber-400/10 text-amber-200"
+                        }`}
+                      >
+                        {security.session_secret_configured ? "Configured" : "Password fallback"}
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1.5 max-w-lg text-xs leading-5 text-muted">
+                    Signs the admin login cookie. The dashboard can generate a cryptographically random secret and write it straight to{" "}
+                    <code className="rounded bg-white/[.06] px-1.5 py-0.5 text-[10px] text-white/60">backend/.env</code>.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-[11px] leading-5 text-white/35">
+                Rotating signs out other browsers immediately; this window stays signed in.
+              </p>
+              <button
+                type="button"
+                onClick={() => void generateSecret()}
+                disabled={rotating || securityLoading || security?.env_file_writable === false || Boolean(securityError)}
+                className="gradient-border inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-text-primary px-5 py-2.5 text-xs text-bg transition duration-300 hover:scale-[1.03] disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:scale-100"
+              >
+                {rotating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <KeyRound className="h-3.5 w-3.5" />}
+                {rotating ? "Generating…" : security?.session_secret_configured ? "Rotate secret" : "Generate & save secret"}
+              </button>
+            </div>
+
+            {!securityLoading && security?.env_file_writable === false && (
+              <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-amber-300/20 bg-amber-400/10 px-3.5 py-3 text-xs leading-5 text-amber-200">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>backend/.env is read-only for the backend process. Fix its permissions on the server, then refresh.</span>
+              </div>
+            )}
+            {securityError && (
+              <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-rose-400/20 bg-rose-400/10 px-3.5 py-3 text-xs leading-5 text-rose-200">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{securityError}</span>
+              </div>
+            )}
+            {securityNote && (
+              <div
+                role="status"
+                className={`mt-3 flex items-start gap-2.5 rounded-xl border px-3.5 py-3 text-xs leading-5 ${
+                  securityNote.tone === "success"
+                    ? "border-emerald-300/20 bg-emerald-400/10 text-emerald-200"
+                    : "border-rose-400/20 bg-rose-400/10 text-rose-200"
+                }`}
+              >
+                {securityNote.tone === "success" ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" /> : <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />}
+                <span>{securityNote.text}</span>
+              </div>
+            )}
+          </section>
+
+          {/* Overleaf login */}
+          <section className="rounded-2xl border border-stroke bg-surface/40 p-5">
+            <div className="flex items-start gap-3">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-white/10 bg-white/[.03] text-[#a0cfff]">
+                <FileText className="h-4 w-4" />
+              </span>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <h3 className="text-base font-medium">Overleaf login</h3>
+                  {!overleafLoading && overleaf && (
+                    <span
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[9px] uppercase tracking-[.14em] ${
+                        waitingForBrowser
+                          ? "border-sky-300/20 bg-sky-400/10 text-sky-200"
+                          : overleafConnected
+                            ? "border-emerald-300/20 bg-emerald-400/10 text-emerald-200"
+                            : "border-amber-300/20 bg-amber-400/10 text-amber-200"
+                      }`}
+                    >
+                      {waitingForBrowser && <Loader2 className="h-2.5 w-2.5 animate-spin" />}
+                      {waitingForBrowser ? "Waiting for sign-in" : overleafConnected ? "Connected" : "Session needed"}
+                    </span>
+                  )}
+                </div>
+                <p className="mt-1.5 max-w-lg text-xs leading-5 text-muted">
+                  Authenticate once and reuse the saved Overleaf session for listing, pulling, and pushing resume projects.
+                </p>
+              </div>
+            </div>
+
+            {overleafLoading ? (
+              <div className="mt-4 flex items-center gap-2.5 rounded-xl border border-white/10 bg-bg/40 px-3.5 py-3 text-xs text-white/45">
+                <Loader2 className="h-4 w-4 animate-spin" /> Checking Overleaf connection…
+              </div>
+            ) : (
+              <>
+                {overleaf?.message && (
+                  <p className={`mt-3 text-xs leading-5 ${overleafConnected ? "text-emerald-200/80" : "text-white/45"}`}>
+                    {overleaf.message}
+                  </p>
+                )}
+
+                {overleaf?.configured && (
+                  <div className="mt-4 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
+                    {browserSupported && (
+                      <button
+                        type="button"
+                        onClick={() => void openLoginBrowser()}
+                        disabled={startingBrowser || waitingForBrowser}
+                        className="accent-gradient inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-xs font-medium text-bg transition duration-300 hover:scale-[1.03] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:scale-100"
+                      >
+                        {startingBrowser || waitingForBrowser ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <ArrowUpRight className="h-3.5 w-3.5" />
+                        )}
+                        {waitingForBrowser
+                          ? "Waiting for sign-in…"
+                          : overleafConnected
+                            ? "Reconnect in browser"
+                            : "Open login browser"}
+                      </button>
+                    )}
+
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept=".json,application/json"
+                      className="hidden"
+                      onChange={(event) => void uploadSessionFile(event)}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={uploading || waitingForBrowser}
+                      className="inline-flex items-center justify-center gap-2 rounded-full border border-white/10 bg-white/[.04] px-5 py-2.5 text-xs text-white/70 transition hover:border-[#89aacc]/50 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
+                      {uploading ? "Uploading…" : overleafConnected ? "Replace session file" : "Upload storage_state.json"}
+                    </button>
+                  </div>
+                )}
+
+                {overleaf?.configured && browserSupported && (
+                  <p className="mt-3 text-[11px] leading-5 text-white/35">
+                    The login browser opens on the machine running the backend. Sign in there (2FA works normally); this panel updates automatically once the session is saved.
+                  </p>
+                )}
+
+                {overleaf?.configured && !browserSupported && (
+                  <div className="mt-3 rounded-xl border border-amber-300/20 bg-amber-400/10 px-3.5 py-3 text-[11px] leading-5 text-amber-100/80">
+                    <p className="mb-1 font-medium text-amber-200">No desktop display on this server</p>
+                    <p>
+                      A backend running on EC2 cannot open a visible browser window. Run the login script on your computer, then upload the saved session file here.
+                    </p>
+                    <div className="mt-2 flex items-center gap-2">
+                      <code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap rounded-lg border border-white/10 bg-black/35 px-2.5 py-2 font-mono text-[10px] text-white/60">
+                        {WINDOWS_LOGIN_CMD}
+                      </code>
+                      <button
+                        type="button"
+                        onClick={() => void copyToClipboard(WINDOWS_LOGIN_CMD)}
+                        className="shrink-0 rounded-full border border-white/10 px-3 py-1.5 text-[10px] text-white/55 transition hover:border-white/25 hover:text-white"
+                      >
+                        Copy
+                      </button>
+                    </div>
+                    <p className="mt-2 text-white/40">
+                      Then upload <code className="text-white/60">overleaf-resume-master/.auth/storage_state.json</code>.
+                    </p>
+                  </div>
+                )}
+
+                {overleaf?.configured && !overleafConnected && !waitingForBrowser && overleaf.login_log && (
+                  <details className="mt-3 rounded-xl border border-white/10 bg-black/30 px-3.5 py-2.5 text-[11px] text-white/45">
+                    <summary className="cursor-pointer select-none text-white/50">Login browser output</summary>
+                    <pre className="mt-2 max-h-32 overflow-auto whitespace-pre-wrap break-words font-mono text-[10px] leading-5 text-white/40">
+                      {overleaf.login_log}
+                    </pre>
+                  </details>
+                )}
+
+                {overleafNote && (
+                  <div
+                    role="status"
+                    className={`mt-3 flex items-start gap-2.5 rounded-xl border px-3.5 py-3 text-xs leading-5 ${
+                      overleafNote.tone === "success"
+                        ? "border-emerald-300/20 bg-emerald-400/10 text-emerald-200"
+                        : "border-rose-400/20 bg-rose-400/10 text-rose-200"
+                    }`}
+                  >
+                    {overleafNote.tone === "success" ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" /> : <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />}
+                    <span>{overleafNote.text}</span>
+                  </div>
+                )}
+
+                {overleaf && !overleaf.configured && (
+                  <p className="mt-3 rounded-xl border border-white/10 bg-black/30 px-3.5 py-3 text-[11px] leading-5 text-white/40">
+                    Overleaf MCP dependencies are missing on the server. Install `overleaf-resume-master` requirements and Playwright Chromium, then refresh.
+                  </p>
+                )}
+              </>
+            )}
+          </section>
+        </div>
+
+        <div className="mt-6 flex justify-end border-t border-white/10 pt-5">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-full border border-white/10 px-6 py-2.5 text-sm text-white/65 transition hover:border-white/25 hover:text-white"
+          >
+            Done
+          </button>
+        </div>
+      </div>
+      </div>
+    </div>
+  );
+}
+
 // ─── Dashboard ───────────────────────────────────────────────────────────────
 
 function Dashboard({ email, onLoggedOut }: { email: string; onLoggedOut: () => void }) {
@@ -768,11 +1238,13 @@ function Dashboard({ email, onLoggedOut }: { email: string; onLoggedOut: () => v
   const [deleteTarget, setDeleteTarget] = useState<Application | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [toast, setToast] = useState<Toast | null>(null);
+  const [setupOpen, setSetupOpen] = useState(false);
 
   const [overleafStatus, setOverleafStatus] = useState<OverleafStatus | null>(null);
   const [projects, setProjects] = useState<OverleafProject[]>([]);
   const [overleafLoading, setOverleafLoading] = useState(true);
   const [overleafReload, setOverleafReload] = useState(0);
+  const refreshOverleaf = useCallback(() => setOverleafReload((n) => n + 1), []);
   const [projectsError, setProjectsError] = useState("");
   const [pullingId, setPullingId] = useState<string | null>(null);
   const [overleafNote, setOverleafNote] = useState<Toast | null>(null);
@@ -959,6 +1431,13 @@ function Dashboard({ email, onLoggedOut }: { email: string; onLoggedOut: () => v
           </div>
           <div className="flex items-center gap-2 sm:gap-3">
             <span className="hidden max-w-[210px] truncate text-xs text-white/40 md:inline">{email}</span>
+            <button
+              type="button"
+              onClick={() => setSetupOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-4 py-2 text-xs text-white/60 transition hover:border-[#89aacc]/50 hover:bg-white/[.04] hover:text-white"
+            >
+              <Settings className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Setup</span>
+            </button>
             <a
               href="/"
               className="hidden items-center gap-1.5 rounded-full border border-white/10 px-4 py-2 text-xs text-white/60 transition hover:border-white/25 hover:text-white sm:inline-flex"
@@ -1286,6 +1765,13 @@ function Dashboard({ email, onLoggedOut }: { email: string; onLoggedOut: () => v
           deleting={deleting}
           onCancel={() => setDeleteTarget(null)}
           onConfirm={() => void confirmDelete()}
+        />
+      )}
+
+      {setupOpen && (
+        <SetupModal
+          onClose={() => setSetupOpen(false)}
+          onOverleafChanged={refreshOverleaf}
         />
       )}
 

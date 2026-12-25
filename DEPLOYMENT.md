@@ -171,8 +171,13 @@ at `backend/data/applications.db` (gitignored; back this file up).
    ```bash
    ADMIN_EMAIL=you@example.com
    ADMIN_PASSWORD=use-a-long-password
-   SESSION_SECRET=$(openssl rand -hex 32)
    ```
+
+   `SESSION_SECRET` is optional — once signed in, open **Setup** in the
+   `/login` header and click **Generate & save secret**. It creates a random
+   64-character secret, writes it into `backend/.env` safely (other values are
+   preserved), signs out other browsers, and keeps your current session alive.
+   You can also set `SESSION_SECRET=$(openssl rand -hex 32)` manually.
 
 2. Overleaf MCP setup (the `overleaf-resume-master` folder is part of the repo
    source, but its `.venv`, `.auth` session and pulled `projects/` are local):
@@ -185,13 +190,21 @@ at `backend/data/applications.db` (gitignored; back this file up).
    mkdir -p .auth
    ```
 
-3. Save an Overleaf login session. On your Windows machine (opens a browser):
+3. Save an Overleaf login session. If the backend runs locally on your Windows
+   PC, open **Setup → Open login browser** on `/login`; Playwright opens a
+   browser window, waits for you to finish signing in (2FA works normally), and
+   saves the session automatically. The panel updates as soon as the session is
+   valid.
+
+   A headless EC2 server cannot open a visible browser window. For EC2, either
+   run the login script on your Windows machine:
 
    ```powershell
    overleaf-resume-master\.venv\Scripts\python.exe overleaf-resume-master\scripts\overleaf_login.py
    ```
 
-   Copy the saved session to EC2:
+   and upload `overleaf-resume-master/.auth/storage_state.json` through the
+   **Upload storage_state.json** button in **Setup**, or copy it over SSH:
 
    ```powershell
    scp -i "C:\Users\dhruv\Downloads\portfolio.pem" `

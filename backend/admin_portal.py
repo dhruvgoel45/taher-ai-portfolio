@@ -13,7 +13,11 @@ import hmac
 import json
 import os
 import re
+import secrets
 import sqlite3
+import subprocess
+import sys
+import tempfile
 import time
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -21,7 +25,7 @@ from pathlib import Path
 from typing import Any, Iterator
 from urllib.parse import urlsplit
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, File, HTTPException, Request, Response, UploadFile, status
 from pydantic import BaseModel
 
 router = APIRouter()
@@ -106,13 +110,98 @@ def _b64decode(data: str) -> bytes:
     return base64.urlsafe_b64decode(data + "=" * (-len(data) % 4))
 
 
+def _session_secret_configured() -> bool:
+    secret = os.getenv("SESSION_SECRET", "").strip()
+    return bool(secret) and "replace_me" not in secret.lower()
+
+
 def _session_secret() -> bytes:
     secret = os.getenv("SESSION_SECRET", "").strip()
-    if secret and "replace_me" not in secret.lower():
+    if _session_secret_configured():
         return secret.encode("utf-8")
     # Fall back to a password-derived secret so logins work with only ADMIN_* set.
     # Setting SESSION_SECRET is recommended; changing it signs everyone out.
     return hashlib.sha256(("dg-portfolio-admin:" + os.getenv("ADMIN_PASSWORD", "")).encode("utf-8")).digest()
+
+
+def _env_file_path() -> Path:
+    raw = os.getenv("ENV_FILE", "").strip()
+    if raw:
+        path = Path(raw).expanduser()
+        if not path.is_absolute():
+            path = BASE_DIR / path
+        return path.resolve()
+    return (BASE_DIR / ".env").resolve()
+
+
+def _env_file_writable() -> bool:
+    path = _env_file_path()
+    try:
+        if path.exists():
+            return path.is_file() and os.access(path, os.W_OK)
+        return path.parent.exists() and os.access(path.parent, os.W_OK)
+    except OSError:
+        return False
+
+
+def _write_env_value(key: str, value: str) -> None:
+    """Update or append one KEY=value line in backend/.env atomically.
+
+    Other lines and comments are preserved. Only safe key/value characters are
+    accepted so nothing can inject extra environment variables or newlines.
+    """
+    if not re.fullmatch(r"[A-Z][A-Z0-9_]*", key):
+        raise ValueError("Invalid environment key.")
+    if not value or any(ch in value for ch in "\r\n\x00"):
+        raise ValueError("Invalid environment value.")
+
+    path = _env_file_path()
+    try:
+        existing = path.read_text(encoding="utf-8") if path.exists() else ""
+    except OSError as exc:
+        raise OSError(f"Could not read {path.name}: {exc}") from exc
+
+    lines = existing.splitlines()
+    pattern = re.compile(rf"^\s*(?:export\s+)?{re.escape(key)}\s*=")
+    updated = False
+    for index, line in enumerate(lines):
+        if pattern.match(line):
+            lines[index] = f"{key}={value}"
+            updated = True
+    if not updated:
+        lines.append(f"{key}={value}")
+    text = "\n".join(lines).rstrip("\n") + "\n"
+
+    tmp_path: str | None = None
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp_path = tempfile.mkstemp(prefix=".env.", dir=str(path.parent))
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(text)
+        try:
+            os.chmod(tmp_path, 0o600)
+        except OSError:
+            pass
+        os.replace(tmp_path, path)
+    except OSError as exc:
+        if tmp_path:
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
+        raise OSError(f"Could not write {path.name}: {exc}") from exc
+
+
+def _set_session_cookie(response: Response, token: str, request: Request) -> None:
+    response.set_cookie(
+        key=SESSION_COOKIE,
+        value=token,
+        httponly=True,
+        max_age=SESSION_TTL_SECONDS,
+        path="/",
+        samesite="lax",
+        secure=_is_https(request),
+    )
 
 
 def _create_session_token(email: str) -> str:
@@ -236,15 +325,7 @@ def auth_login(payload: LoginPayload, request: Request, response: Response) -> d
 
     _failed_logins.pop(key, None)
     token = _create_session_token(admin_email)
-    response.set_cookie(
-        key=SESSION_COOKIE,
-        value=token,
-        httponly=True,
-        max_age=SESSION_TTL_SECONDS,
-        path="/",
-        samesite="lax",
-        secure=_is_https(request),
-    )
+    _set_session_cookie(response, token, request)
     return {"authenticated": True, "email": admin_email}
 
 
@@ -252,6 +333,47 @@ def auth_login(payload: LoginPayload, request: Request, response: Response) -> d
 def auth_logout(response: Response) -> dict[str, Any]:
     response.delete_cookie(key=SESSION_COOKIE, path="/", samesite="lax")
     return {"authenticated": False}
+
+
+# ── Admin setup / security ───────────────────────────────────────────────────
+
+@router.get("/api/admin/security")
+def admin_security(_: str = Depends(require_admin)) -> dict[str, Any]:
+    return {
+        "session_secret_configured": _session_secret_configured(),
+        "env_file_writable": _env_file_writable(),
+    }
+
+
+@router.post("/api/admin/session-secret")
+def rotate_session_secret(
+    request: Request,
+    response: Response,
+    email: str = Depends(require_admin),
+) -> dict[str, Any]:
+    """Generate a strong session secret, write it to backend/.env, and re-issue this session's cookie."""
+    if not _env_file_writable():
+        raise HTTPException(
+            status_code=500,
+            detail=(
+                "backend/.env is not writable by the backend process. "
+                f"Check permissions on {_env_file_path().name} in the backend folder."
+            ),
+        )
+    new_secret = secrets.token_hex(32)
+    try:
+        _write_env_value("SESSION_SECRET", new_secret)
+    except (OSError, ValueError) as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
+    os.environ["SESSION_SECRET"] = new_secret
+    # Rotate the current browser's cookie so this admin stays signed in;
+    # every other existing session is invalidated by the new signing key.
+    _set_session_cookie(response, _create_session_token(email), request)
+    return {
+        "ok": True,
+        "session_secret_configured": True,
+        "message": "New session secret generated and saved to backend/.env. Other sessions were signed out.",
+    }
 
 
 # ── Application tracker ──────────────────────────────────────────────────────
@@ -433,6 +555,44 @@ def _overleaf_paths() -> tuple[Path, Path | None, bool]:
     return base, (python_bin if configured else None), has_session
 
 
+# A login browser launched from the dashboard runs on the machine hosting the
+# backend. It only works when that machine has a desktop display (e.g. running
+# locally on Windows/macOS, or Linux with DISPLAY). On a headless EC2 box use
+# the "upload storage_state.json" fallback instead.
+_overleaf_login_proc: subprocess.Popen[bytes] | None = None
+OVERLEAF_SESSION_MAX_BYTES = 2 * 1024 * 1024
+
+
+def _overleaf_login_log_path() -> Path:
+    return _overleaf_dir() / ".auth" / "login.log"
+
+
+def _display_available() -> bool:
+    if os.name == "nt" or sys.platform == "darwin":
+        return True
+    return bool(os.getenv("DISPLAY") or os.getenv("WAYLAND_DISPLAY") or os.getenv("OVERLEAF_FORCE_HEADFUL"))
+
+
+def _overleaf_login_state() -> dict[str, Any]:
+    global _overleaf_login_proc
+    proc = _overleaf_login_proc
+    if proc is None:
+        return {"running": False, "exit_code": None, "log_tail": ""}
+    running = proc.poll() is None
+    if running:
+        return {"running": True, "exit_code": None, "log_tail": ""}
+    log_tail = ""
+    try:
+        raw = _overleaf_login_log_path().read_text(encoding="utf-8", errors="replace")
+        lines = [line.strip() for line in raw.splitlines() if line.strip()]
+        log_tail = "\n".join(lines[-8:])[-1200:]
+    except OSError:
+        pass
+    # Keep the finished process handle so status polls can still report the log
+    # tail even if one response is missed. The next login launch replaces it.
+    return {"running": False, "exit_code": proc.returncode, "log_tail": log_tail}
+
+
 def _extract_json_line(output: str) -> Any:
     for line in reversed(output.splitlines()):
         line = line.strip()
@@ -507,18 +667,35 @@ def _validate_project_id(project_id: str) -> str:
 
 @router.get("/api/overleaf/status")
 async def overleaf_status(_: str = Depends(require_admin)) -> dict[str, Any]:
+    login_state = _overleaf_login_state()
+    runtime: dict[str, Any] = {
+        "login_running": login_state["running"],
+        "browser_launch_supported": _display_available(),
+    }
+    if login_state["log_tail"]:
+        runtime["login_log"] = login_state["log_tail"]
+
     _, python_bin, has_session = _overleaf_paths()
     if python_bin is None:
         return {
             "configured": False,
             "logged_in": False,
             "message": "Overleaf MCP is not set up on this server. Follow overleaf-resume-master/README.md to install it and save a login session.",
+            **runtime,
+        }
+    if login_state["running"]:
+        return {
+            "configured": True,
+            "logged_in": False,
+            "message": "Waiting for you to finish signing in to Overleaf in the opened browser window…",
+            **runtime,
         }
     if not has_session:
         return {
             "configured": True,
             "logged_in": False,
-            "message": "No saved Overleaf session. Run `scripts/overleaf_login.py` in overleaf-resume-master and sign in once.",
+            "message": "No saved Overleaf session yet. Open the login browser or upload a saved storage_state.json.",
+            **runtime,
         }
     try:
         data = await _run_overleaf_bridge("status", timeout=45)
@@ -526,9 +703,122 @@ async def overleaf_status(_: str = Depends(require_admin)) -> dict[str, Any]:
             "configured": True,
             "logged_in": bool(data.get("logged_in")),
             "message": str(data.get("message") or ""),
+            **runtime,
         }
     except HTTPException as exc:
-        return {"configured": True, "logged_in": False, "message": str(exc.detail)}
+        return {"configured": True, "logged_in": False, "message": str(exc.detail), **runtime}
+
+
+@router.post("/api/overleaf/login")
+async def overleaf_start_login(_: str = Depends(require_admin)) -> dict[str, Any]:
+    global _overleaf_login_proc
+    base, python_bin, _ = _overleaf_paths()
+    script = base / "scripts" / "overleaf_login.py"
+    if python_bin is None or not script.is_file():
+        raise HTTPException(
+            status_code=503,
+            detail="Overleaf MCP is not set up on this server. Install its virtualenv, dependencies, and Playwright Chromium first.",
+        )
+    if not _display_available():
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "This server has no desktop display, so it cannot open a login browser window. "
+                "Run scripts/overleaf_login.py on your computer, then upload the saved storage_state.json here."
+            ),
+        )
+    current = _overleaf_login_proc
+    if current is not None and current.poll() is None:
+        return {"started": True, "message": "A login browser window is already open. Finish signing in there."}
+
+    auth_dir = base / ".auth"
+    auth_dir.mkdir(parents=True, exist_ok=True)
+    log_path = auth_dir / "login.log"
+    env = os.environ.copy()
+    env["HEADLESS"] = "false"
+    env["PYTHONIOENCODING"] = "utf-8"
+    popen_kwargs: dict[str, Any] = {}
+    if os.name == "nt":
+        popen_kwargs["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+    else:
+        popen_kwargs["start_new_session"] = True
+    try:
+        with open(log_path, "wb") as log_handle:
+            proc = subprocess.Popen(
+                [str(python_bin), str(script)],
+                cwd=str(base),
+                env=env,
+                stdin=subprocess.DEVNULL,
+                stdout=log_handle,
+                stderr=subprocess.STDOUT,
+                **popen_kwargs,
+            )
+    except OSError as exc:
+        raise HTTPException(status_code=500, detail=f"Could not launch the Overleaf login browser: {exc}")
+    _overleaf_login_proc = proc
+    return {
+        "started": True,
+        "message": "Login browser opened on the machine running the backend. Sign in to Overleaf in that window.",
+    }
+
+
+@router.post("/api/overleaf/session")
+async def overleaf_upload_session(
+    file: UploadFile = File(...),
+    _: str = Depends(require_admin),
+) -> dict[str, Any]:
+    base, python_bin, _ = _overleaf_paths()
+    if python_bin is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Overleaf MCP is not set up on this server. Install its virtualenv, dependencies, and Playwright Chromium first.",
+        )
+    raw = await file.read(OVERLEAF_SESSION_MAX_BYTES + 1)
+    if len(raw) > OVERLEAF_SESSION_MAX_BYTES:
+        raise HTTPException(status_code=413, detail="Session file is too large (max 2 MB).")
+    if not raw.strip():
+        raise HTTPException(status_code=422, detail="The uploaded session file is empty.")
+    try:
+        data = json.loads(raw.decode("utf-8-sig"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        raise HTTPException(status_code=422, detail="The uploaded file is not valid JSON.")
+    if (
+        not isinstance(data, dict)
+        or not isinstance(data.get("cookies"), list)
+        or not isinstance(data.get("origins"), list)
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail="Upload the Playwright storage_state.json file created by overleaf_login.py.",
+        )
+    if not data["cookies"]:
+        raise HTTPException(status_code=422, detail="The session file does not contain any login cookies.")
+
+    auth_dir = base / ".auth"
+    target = auth_dir / "storage_state.json"
+    tmp_path = auth_dir / "storage_state.json.tmp"
+    try:
+        auth_dir.mkdir(parents=True, exist_ok=True)
+        tmp_path.write_bytes(raw)
+        try:
+            os.chmod(tmp_path, 0o600)
+        except OSError:
+            pass
+        os.replace(tmp_path, target)
+    except OSError as exc:
+        raise HTTPException(status_code=500, detail=f"Could not save the Overleaf session file: {exc}")
+
+    try:
+        data_status = await _run_overleaf_bridge("status", timeout=45)
+        logged_in = bool(data_status.get("logged_in"))
+        message = str(data_status.get("message") or ("Logged in to Overleaf." if logged_in else "Overleaf rejected this session."))
+    except HTTPException as exc:
+        return {
+            "ok": False,
+            "logged_in": False,
+            "message": f"Session file saved, but verification failed: {exc.detail}",
+        }
+    return {"ok": logged_in, "logged_in": logged_in, "message": message}
 
 
 @router.get("/api/overleaf/projects")
