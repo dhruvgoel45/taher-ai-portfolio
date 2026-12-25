@@ -562,6 +562,41 @@ def _overleaf_paths() -> tuple[Path, Path | None, bool]:
 _overleaf_login_proc: subprocess.Popen[bytes] | None = None
 OVERLEAF_SESSION_MAX_BYTES = 2 * 1024 * 1024
 
+# In-dashboard interactive login: a headless Playwright browser runs inside
+# overleaf-resume-master/.venv and the backend relays screenshots and input
+# events. This works on headless EC2 because no desktop display is needed.
+_remote_browser_proc: asyncio.subprocess.Process | None = None
+_remote_browser_seq = 0
+_remote_browser_locks: dict[int, asyncio.Lock] = {}
+REMOTE_BROWSER_MAX_LINE = 8 * 1024 * 1024
+
+
+def _remote_browser_lock() -> asyncio.Lock:
+    loop = asyncio.get_running_loop()
+    lock = _remote_browser_locks.get(id(loop))
+    if lock is None:
+        lock = asyncio.Lock()
+        _remote_browser_locks[id(loop)] = lock
+    return lock
+
+
+def _remote_browser_log_path() -> Path:
+    return _overleaf_dir() / ".auth" / "remote_browser.log"
+
+
+def _remote_browser_log_tail() -> str:
+    try:
+        raw = _remote_browser_log_path().read_text(encoding="utf-8", errors="replace")
+        lines = [line.strip() for line in raw.splitlines() if line.strip()]
+        return "\n".join(lines[-6:])[-800:]
+    except OSError:
+        return ""
+
+
+def _remote_browser_active() -> bool:
+    proc = _remote_browser_proc
+    return proc is not None and proc.returncode is None
+
 
 def _overleaf_login_log_path() -> Path:
     return _overleaf_dir() / ".auth" / "login.log"
@@ -668,14 +703,16 @@ def _validate_project_id(project_id: str) -> str:
 @router.get("/api/overleaf/status")
 async def overleaf_status(_: str = Depends(require_admin)) -> dict[str, Any]:
     login_state = _overleaf_login_state()
+    base, python_bin, has_session = _overleaf_paths()
     runtime: dict[str, Any] = {
         "login_running": login_state["running"],
         "browser_launch_supported": _display_available(),
+        "remote_login_supported": bool(python_bin and (base / "scripts" / "remote_browser.py").is_file()),
+        "remote_login_active": _remote_browser_active(),
     }
     if login_state["log_tail"]:
         runtime["login_log"] = login_state["log_tail"]
 
-    _, python_bin, has_session = _overleaf_paths()
     if python_bin is None:
         return {
             "configured": False,
@@ -690,11 +727,18 @@ async def overleaf_status(_: str = Depends(require_admin)) -> dict[str, Any]:
             "message": "Waiting for you to finish signing in to Overleaf in the opened browser window…",
             **runtime,
         }
+    if _remote_browser_active():
+        return {
+            "configured": True,
+            "logged_in": False,
+            "message": "The Overleaf sign-in browser is open in Setup. Finish signing in there.",
+            **runtime,
+        }
     if not has_session:
         return {
             "configured": True,
             "logged_in": False,
-            "message": "No saved Overleaf session yet. Open the login browser or upload a saved storage_state.json.",
+            "message": "No saved Overleaf session yet. Sign in from Setup or upload a saved storage_state.json.",
             **runtime,
         }
     try:
@@ -819,6 +863,218 @@ async def overleaf_upload_session(
             "message": f"Session file saved, but verification failed: {exc.detail}",
         }
     return {"ok": logged_in, "logged_in": logged_in, "message": message}
+
+
+# ── In-dashboard Overleaf sign-in browser ────────────────────────────────────
+
+class OverleafBrowserActionPayload(BaseModel):
+    type: str = ""
+    x: float | None = None
+    y: float | None = None
+    text: str | None = None
+    key: str | None = None
+    dy: int | None = None
+    capture: bool = True
+
+
+async def _stop_remote_browser_locked() -> None:
+    global _remote_browser_proc
+    proc = _remote_browser_proc
+    _remote_browser_proc = None
+    if proc is None:
+        return
+    try:
+        if proc.returncode is None and proc.stdin is not None:
+            try:
+                proc.stdin.write(b'{"id":0,"cmd":"stop"}\n')
+                await proc.stdin.drain()
+            except (BrokenPipeError, ConnectionResetError, RuntimeError):
+                pass
+        if proc.returncode is None:
+            try:
+                await asyncio.wait_for(proc.wait(), timeout=4)
+            except asyncio.TimeoutError:
+                proc.kill()
+                await proc.wait()
+    except ProcessLookupError:
+        pass
+
+
+async def _remote_browser_request_locked(payload: dict[str, Any], timeout: float = 75) -> dict[str, Any]:
+    """Send one JSON request to the running remote-browser process and read its reply."""
+    global _remote_browser_seq
+    proc = _remote_browser_proc
+    if proc is None or proc.returncode is not None or proc.stdin is None or proc.stdout is None:
+        if proc is not None:
+            _remote_browser_proc_cleanup()
+        raise HTTPException(
+            status_code=409,
+            detail="The Overleaf sign-in browser is not running. Click \"Sign in inside dashboard\" to reopen it.",
+        )
+    _remote_browser_seq += 1
+    request = {**payload, "id": _remote_browser_seq}
+    try:
+        proc.stdin.write((json.dumps(request) + "\n").encode("utf-8"))
+        await proc.stdin.drain()
+        raw = await asyncio.wait_for(proc.stdout.readline(), timeout=timeout)
+    except asyncio.TimeoutError:
+        await _stop_remote_browser_locked()
+        raise HTTPException(status_code=504, detail="The Overleaf sign-in browser stopped responding. Reopen it and try again.")
+    except (BrokenPipeError, ConnectionResetError, OSError, RuntimeError):
+        await _stop_remote_browser_locked()
+        raise HTTPException(status_code=502, detail="The Overleaf sign-in browser closed unexpectedly. Reopen it and try again.")
+    if not raw:
+        code = proc.returncode
+        await _stop_remote_browser_locked()
+        detail = _remote_browser_log_tail() or f"The Overleaf sign-in browser exited (code {code})."
+        raise HTTPException(status_code=502, detail=detail)
+    try:
+        data = json.loads(raw.decode("utf-8", "replace"))
+    except json.JSONDecodeError:
+        await _stop_remote_browser_locked()
+        raise HTTPException(status_code=502, detail="The Overleaf sign-in browser returned an invalid response.")
+    if not isinstance(data, dict) or not data.get("ok"):
+        message = str((data or {}).get("error") if isinstance(data, dict) else "") or "Overleaf sign-in browser action failed."
+        raise HTTPException(status_code=502, detail=message)
+    return data
+
+
+def _remote_browser_proc_cleanup() -> None:
+    global _remote_browser_proc
+    proc = _remote_browser_proc
+    _remote_browser_proc = None
+    if proc is not None and proc.returncode is None:
+        try:
+            proc.kill()
+        except ProcessLookupError:
+            pass
+
+
+async def _launch_remote_browser_locked(base: Path, python_bin: Path, script: Path) -> dict[str, Any]:
+    global _remote_browser_proc
+    auth_dir = base / ".auth"
+    try:
+        auth_dir.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        raise HTTPException(status_code=500, detail=f"Could not create the Overleaf auth folder: {exc}")
+    env = os.environ.copy()
+    env["HEADLESS"] = "true"
+    env["PYTHONIOENCODING"] = "utf-8"
+    log_path = _remote_browser_log_path()
+    try:
+        log_handle = open(log_path, "wb")
+    except OSError as exc:
+        raise HTTPException(status_code=500, detail=f"Could not open the Overleaf browser log: {exc}")
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            str(python_bin), str(script),
+            cwd=str(base), env=env,
+            stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=log_handle,
+            limit=REMOTE_BROWSER_MAX_LINE,
+        )
+    except OSError as exc:
+        raise HTTPException(status_code=500, detail=f"Could not start the Overleaf sign-in browser: {exc}")
+    finally:
+        log_handle.close()
+    _remote_browser_proc = proc
+    try:
+        return await _remote_browser_request_locked({"cmd": "start"}, timeout=75)
+    except HTTPException:
+        await _stop_remote_browser_locked()
+        raise
+
+
+async def _finalize_remote_snapshot_locked(data: dict[str, Any]) -> dict[str, Any]:
+    """Stop the remote browser once login succeeded, and lock down the saved session file."""
+    if not data.get("connected"):
+        return data
+    await _stop_remote_browser_locked()
+    try:
+        session_file = _overleaf_dir() / ".auth" / "storage_state.json"
+        if session_file.exists():
+            os.chmod(session_file, 0o600)
+    except OSError:
+        pass
+    return data
+
+
+@router.post("/api/overleaf/browser/start")
+async def overleaf_browser_start(_: str = Depends(require_admin)) -> dict[str, Any]:
+    base, python_bin, _ = _overleaf_paths()
+    script = base / "scripts" / "remote_browser.py"
+    if python_bin is None or not script.is_file():
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "The in-dashboard Overleaf sign-in browser is not available on this server. "
+                "Install overleaf-resume-master requirements and Playwright Chromium, then restart the backend."
+            ),
+        )
+    async with _remote_browser_lock():
+        if _remote_browser_active():
+            try:
+                data = await _remote_browser_request_locked({"cmd": "screenshot"})
+            except HTTPException:
+                await _stop_remote_browser_locked()
+                data = await _launch_remote_browser_locked(base, python_bin, script)
+        else:
+            await _stop_remote_browser_locked()
+            data = await _launch_remote_browser_locked(base, python_bin, script)
+        if data.get("connected") and not data.get("image"):
+            # Already signed in; no interactive panel needed.
+            await _stop_remote_browser_locked()
+        else:
+            data = await _finalize_remote_snapshot_locked(data)
+    return data
+
+
+@router.get("/api/overleaf/browser/screenshot")
+async def overleaf_browser_screenshot(_: str = Depends(require_admin)) -> dict[str, Any]:
+    async with _remote_browser_lock():
+        data = await _remote_browser_request_locked({"cmd": "screenshot"})
+        data = await _finalize_remote_snapshot_locked(data)
+    return data
+
+
+@router.post("/api/overleaf/browser/action")
+async def overleaf_browser_action(
+    payload: OverleafBrowserActionPayload,
+    _: str = Depends(require_admin),
+) -> dict[str, Any]:
+    action_type = payload.type.strip()
+    if action_type not in {"click", "text", "key", "scroll", "reload", "back"}:
+        raise HTTPException(status_code=422, detail="Unsupported browser action.")
+    request: dict[str, Any] = {"cmd": "action", "type": action_type}
+    if action_type == "click":
+        if payload.x is None or payload.y is None:
+            raise HTTPException(status_code=422, detail="Click coordinates are required.")
+        request["x"] = payload.x
+        request["y"] = payload.y
+    elif action_type == "text":
+        request["text"] = (payload.text or "")[:4000]
+    elif action_type == "key":
+        request["key"] = payload.key or ""
+    elif action_type == "scroll":
+        request["dy"] = payload.dy or 0
+
+    async with _remote_browser_lock():
+        await _remote_browser_request_locked(request)
+        if payload.capture:
+            data = await _remote_browser_request_locked({"cmd": "screenshot"})
+            data = await _finalize_remote_snapshot_locked(data)
+            return data
+        # Input-only actions (typing/scroll) skip the screenshot for speed; the
+        # dashboard polls for a fresh frame shortly afterwards.
+        return {"ok": True, "action": action_type}
+
+
+@router.post("/api/overleaf/browser/close")
+async def overleaf_browser_close(_: str = Depends(require_admin)) -> dict[str, Any]:
+    async with _remote_browser_lock():
+        await _stop_remote_browser_locked()
+    return {"closed": True}
 
 
 @router.get("/api/overleaf/projects")

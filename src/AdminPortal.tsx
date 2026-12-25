@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { ChangeEvent, FormEvent, ReactNode } from "react";
+import type {
+  ChangeEvent,
+  FormEvent,
+  KeyboardEvent as ReactKeyboardEvent,
+  MouseEvent as ReactMouseEvent,
+  ReactNode,
+} from "react";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -57,8 +63,41 @@ type OverleafStatus = {
   message: string;
   login_running?: boolean;
   browser_launch_supported?: boolean;
+  remote_login_supported?: boolean;
+  remote_login_active?: boolean;
   login_log?: string;
 };
+type RemoteBrowserSnapshot = {
+  connected: boolean;
+  image?: string;
+  url?: string;
+  message?: string;
+};
+type RemoteActionPayload = {
+  type: string;
+  x?: number;
+  y?: number;
+  text?: string;
+  key?: string;
+  dy?: number;
+  capture?: boolean;
+};
+
+const REMOTE_BROWSER_KEYS = new Set([
+  "Enter",
+  "Tab",
+  "Backspace",
+  "Delete",
+  "Escape",
+  "ArrowUp",
+  "ArrowDown",
+  "ArrowLeft",
+  "ArrowRight",
+  "Home",
+  "End",
+  "PageUp",
+  "PageDown",
+]);
 type OverleafProject = { project_id: string; name: string };
 type SecurityStatus = { session_secret_configured: boolean; env_file_writable: boolean };
 type Toast = { tone: "success" | "error"; text: string };
@@ -789,7 +828,17 @@ function SetupModal({
   const [uploading, setUploading] = useState(false);
   const [overleafNote, setOverleafNote] = useState<Toast | null>(null);
   const [loginRequested, setLoginRequested] = useState(false);
+  const [startingRemote, setStartingRemote] = useState(false);
+  const [remoteOpen, setRemoteOpen] = useState(false);
+  const [remoteSnapshot, setRemoteSnapshot] = useState<RemoteBrowserSnapshot | null>(null);
+  const [remoteBusy, setRemoteBusy] = useState(false);
+  const [remoteError, setRemoteError] = useState("");
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const remoteOpenRef = useRef(false);
+  const remoteBusyRef = useRef(false);
+  const remoteRefreshTimer = useRef<number | null>(null);
+  const remoteQueueRef = useRef<RemoteActionPayload[]>([]);
+  const remoteNeedsRefreshRef = useRef(false);
 
   const loadOverleaf = useCallback(async () => {
     setOverleafLoading(true);
@@ -797,6 +846,10 @@ function SetupModal({
       const status = await apiRequest<OverleafStatus>("/api/overleaf/status");
       setOverleaf(status);
       if (status.login_running) setLoginRequested(true);
+      if (status.remote_login_active) {
+        remoteOpenRef.current = true;
+        setRemoteOpen(true);
+      }
     } catch (err) {
       setOverleaf({ configured: false, logged_in: false, message: errMessage(err) });
     } finally {
@@ -821,9 +874,75 @@ function SetupModal({
     void loadOverleaf();
   }, [loadSecurity, loadOverleaf]);
 
+  const clearRemoteRefreshTimer = useCallback(() => {
+    if (remoteRefreshTimer.current !== null) {
+      window.clearTimeout(remoteRefreshTimer.current);
+      remoteRefreshTimer.current = null;
+    }
+  }, []);
+
+  const applyRemoteSnapshot = useCallback(
+    (snap: RemoteBrowserSnapshot) => {
+      if (snap.connected) {
+        clearRemoteRefreshTimer();
+        remoteQueueRef.current = [];
+        remoteNeedsRefreshRef.current = false;
+        remoteOpenRef.current = false;
+        remoteBusyRef.current = false;
+        setRemoteOpen(false);
+        setRemoteBusy(false);
+        setRemoteSnapshot(null);
+        setLoginRequested(false);
+        setOverleafNote({
+          tone: "success",
+          text: snap.message || "Overleaf connected. Your resume library is ready.",
+        });
+        onOverleafChanged();
+        void loadOverleaf();
+        return;
+      }
+      setRemoteSnapshot(snap);
+    },
+    [clearRemoteRefreshTimer, loadOverleaf, onOverleafChanged],
+  );
+
+  const refreshRemoteFrame = useCallback(async () => {
+    if (!remoteOpenRef.current || remoteBusyRef.current) return;
+    try {
+      const snap = await apiRequest<RemoteBrowserSnapshot>("/api/overleaf/browser/screenshot");
+      if (remoteOpenRef.current) applyRemoteSnapshot(snap);
+    } catch (err) {
+      remoteOpenRef.current = false;
+      setRemoteOpen(false);
+      setRemoteSnapshot(null);
+      setRemoteError(errMessage(err));
+      void loadOverleaf();
+    }
+  }, [applyRemoteSnapshot, loadOverleaf]);
+
+  const closeRemoteBrowser = useCallback(async () => {
+    clearRemoteRefreshTimer();
+    const wasOpen = remoteOpenRef.current;
+    remoteQueueRef.current = [];
+    remoteNeedsRefreshRef.current = false;
+    remoteOpenRef.current = false;
+    remoteBusyRef.current = false;
+    setRemoteOpen(false);
+    setRemoteBusy(false);
+    setRemoteSnapshot(null);
+    setRemoteError("");
+    if (wasOpen) {
+      try {
+        await fetch("/api/overleaf/browser/close", { method: "POST", credentials: "include" });
+      } catch {
+        // The backend also drops the process if the browser died on its own.
+      }
+    }
+  }, [clearRemoteRefreshTimer]);
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape" && !remoteOpenRef.current) onClose();
     };
     window.addEventListener("keydown", onKeyDown);
     const previousOverflow = document.body.style.overflow;
@@ -833,6 +952,49 @@ function SetupModal({
       document.body.style.overflow = previousOverflow;
     };
   }, [onClose]);
+
+  useEffect(
+    () => () => {
+      clearRemoteRefreshTimer();
+      if (remoteOpenRef.current) {
+        remoteOpenRef.current = false;
+        void fetch("/api/overleaf/browser/close", {
+          method: "POST",
+          credentials: "include",
+          keepalive: true,
+        }).catch(() => undefined);
+      }
+    },
+    [clearRemoteRefreshTimer],
+  );
+
+  useEffect(() => {
+    if (!remoteOpen) return;
+    let active = true;
+    const poll = async () => {
+      if (!active || !remoteOpenRef.current || remoteBusyRef.current) return;
+      try {
+        const snap = await apiRequest<RemoteBrowserSnapshot>("/api/overleaf/browser/screenshot");
+        if (active && remoteOpenRef.current) applyRemoteSnapshot(snap);
+      } catch (err) {
+        if (!active) return;
+        remoteOpenRef.current = false;
+        setRemoteOpen(false);
+        setRemoteSnapshot(null);
+        setRemoteError(errMessage(err));
+        void loadOverleaf();
+      }
+    };
+    const timer = window.setInterval(() => void poll(), 2500);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [remoteOpen, applyRemoteSnapshot, loadOverleaf]);
+
+  useEffect(() => {
+    if (remoteOpen && !remoteSnapshot) void refreshRemoteFrame();
+  }, [remoteOpen, remoteSnapshot, refreshRemoteFrame]);
 
   useEffect(() => {
     if (!loginRequested) return;
@@ -901,6 +1063,111 @@ function SetupModal({
     }
   };
 
+  const startRemoteBrowser = async () => {
+    setStartingRemote(true);
+    setRemoteError("");
+    setOverleafNote(null);
+    setLoginRequested(false);
+    clearRemoteRefreshTimer();
+    try {
+      const snap = await apiRequest<RemoteBrowserSnapshot>("/api/overleaf/browser/start", { method: "POST" });
+      if (snap.connected) {
+        applyRemoteSnapshot(snap);
+      } else {
+        remoteOpenRef.current = true;
+        setRemoteOpen(true);
+        setRemoteSnapshot(snap);
+      }
+    } catch (err) {
+      setRemoteError(errMessage(err));
+      void loadOverleaf();
+    } finally {
+      setStartingRemote(false);
+    }
+  };
+
+  const executeRemoteAction = async (payload: RemoteActionPayload) => {
+    const capture = payload.capture !== false;
+    if (capture) {
+      clearRemoteRefreshTimer();
+      remoteNeedsRefreshRef.current = false;
+    }
+    try {
+      const result = await apiRequest<RemoteBrowserSnapshot | { ok: boolean }>("/api/overleaf/browser/action", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      if ("connected" in result) {
+        applyRemoteSnapshot(result);
+      } else if (!capture) {
+        remoteNeedsRefreshRef.current = true;
+      }
+    } catch (err) {
+      remoteQueueRef.current = [];
+      remoteNeedsRefreshRef.current = false;
+      setRemoteError(errMessage(err));
+    }
+  };
+
+  // Actions are queued so fast typing never drops keystrokes or reorders input.
+  const remoteAction = (payload: RemoteActionPayload) => {
+    if (!remoteOpenRef.current) return;
+    remoteQueueRef.current.push(payload);
+    if (remoteBusyRef.current) return;
+    remoteBusyRef.current = true;
+    setRemoteBusy(true);
+    setRemoteError("");
+    void (async () => {
+      try {
+        while (remoteQueueRef.current.length > 0 && remoteOpenRef.current) {
+          const next = remoteQueueRef.current.shift();
+          if (next) await executeRemoteAction(next);
+        }
+      } finally {
+        remoteBusyRef.current = false;
+        setRemoteBusy(false);
+        if (remoteOpenRef.current && remoteNeedsRefreshRef.current) {
+          remoteNeedsRefreshRef.current = false;
+          clearRemoteRefreshTimer();
+          remoteRefreshTimer.current = window.setTimeout(() => {
+            remoteRefreshTimer.current = null;
+            void refreshRemoteFrame();
+          }, 160);
+        }
+      }
+    })();
+  };
+
+  const handleRemoteKeyDown = (event: ReactKeyboardEvent<HTMLImageElement>) => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "v") {
+      event.preventDefault();
+      void navigator.clipboard
+        ?.readText()
+        .then((text) => {
+          if (text) remoteAction({ type: "text", text, capture: false });
+        })
+        .catch(() => setRemoteError("Clipboard access was blocked. Allow clipboard access or type the text instead."));
+      return;
+    }
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (REMOTE_BROWSER_KEYS.has(event.key)) {
+      event.preventDefault();
+      remoteAction({ type: "key", key: event.key });
+    } else if (event.key.length === 1) {
+      event.preventDefault();
+      remoteAction({ type: "text", text: event.key, capture: false });
+    }
+  };
+
+  const handleRemoteClick = (event: ReactMouseEvent<HTMLImageElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const x = (event.clientX - rect.left) / rect.width;
+    const y = (event.clientY - rect.top) / rect.height;
+    event.currentTarget.focus();
+    void remoteAction({ type: "click", x, y });
+  };
+
   const uploadSessionFile = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = "";
@@ -943,8 +1210,11 @@ function SetupModal({
   };
 
   const browserSupported = overleaf?.browser_launch_supported === true;
+  const remoteSupported = overleaf?.remote_login_supported === true;
   const overleafConnected = Boolean(overleaf?.configured && overleaf?.logged_in);
   const waitingForBrowser = loginRequested && !overleafConnected;
+  const remoteWaiting = remoteOpen && !overleafConnected;
+  const waitingForSignIn = waitingForBrowser || remoteWaiting || startingRemote;
 
   const copyToClipboard = async (text: string) => {
     try {
@@ -1075,15 +1345,15 @@ function SetupModal({
                   {!overleafLoading && overleaf && (
                     <span
                       className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[9px] uppercase tracking-[.14em] ${
-                        waitingForBrowser
+                        waitingForSignIn
                           ? "border-sky-300/20 bg-sky-400/10 text-sky-200"
                           : overleafConnected
                             ? "border-emerald-300/20 bg-emerald-400/10 text-emerald-200"
                             : "border-amber-300/20 bg-amber-400/10 text-amber-200"
                       }`}
                     >
-                      {waitingForBrowser && <Loader2 className="h-2.5 w-2.5 animate-spin" />}
-                      {waitingForBrowser ? "Waiting for sign-in" : overleafConnected ? "Connected" : "Session needed"}
+                      {waitingForSignIn && <Loader2 className="h-2.5 w-2.5 animate-spin" />}
+                      {waitingForSignIn ? "Waiting for sign-in" : overleafConnected ? "Connected" : "Session needed"}
                     </span>
                   )}
                 </div>
@@ -1107,12 +1377,38 @@ function SetupModal({
 
                 {overleaf?.configured && (
                   <div className="mt-4 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
+                    {remoteSupported && (
+                      <button
+                        type="button"
+                        onClick={() => void startRemoteBrowser()}
+                        disabled={startingRemote || remoteOpen || waitingForBrowser || uploading}
+                        className="accent-gradient inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-xs font-medium text-bg transition duration-300 hover:scale-[1.03] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:scale-100"
+                      >
+                        {startingRemote || remoteWaiting ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <ArrowUpRight className="h-3.5 w-3.5" />
+                        )}
+                        {startingRemote
+                          ? "Opening browser…"
+                          : remoteWaiting
+                            ? "Signing in below…"
+                            : overleafConnected
+                              ? "Reconnect in dashboard"
+                              : "Sign in inside dashboard"}
+                      </button>
+                    )}
+
                     {browserSupported && (
                       <button
                         type="button"
                         onClick={() => void openLoginBrowser()}
-                        disabled={startingBrowser || waitingForBrowser}
-                        className="accent-gradient inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-xs font-medium text-bg transition duration-300 hover:scale-[1.03] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:scale-100"
+                        disabled={startingBrowser || waitingForSignIn || remoteOpen}
+                        className={
+                          remoteSupported
+                            ? "inline-flex items-center justify-center gap-2 rounded-full border border-white/10 bg-white/[.04] px-5 py-2.5 text-xs text-white/70 transition hover:border-[#89aacc]/50 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+                            : "accent-gradient inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-xs font-medium text-bg transition duration-300 hover:scale-[1.03] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:scale-100"
+                        }
                       >
                         {startingBrowser || waitingForBrowser ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1122,8 +1418,8 @@ function SetupModal({
                         {waitingForBrowser
                           ? "Waiting for sign-in…"
                           : overleafConnected
-                            ? "Reconnect in browser"
-                            : "Open login browser"}
+                            ? "Reconnect on desktop"
+                            : "Open desktop browser"}
                       </button>
                     )}
 
@@ -1137,7 +1433,7 @@ function SetupModal({
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      disabled={uploading || waitingForBrowser}
+                      disabled={uploading || waitingForSignIn || remoteOpen}
                       className="inline-flex items-center justify-center gap-2 rounded-full border border-white/10 bg-white/[.04] px-5 py-2.5 text-xs text-white/70 transition hover:border-[#89aacc]/50 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
@@ -1146,17 +1442,94 @@ function SetupModal({
                   </div>
                 )}
 
-                {overleaf?.configured && browserSupported && (
+                {overleaf?.configured && remoteOpen && (
+                  <div className="mt-4 rounded-2xl border border-sky-300/20 bg-black/40 p-3">
+                    <div className="mb-2.5 flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2 text-[11px] text-sky-200">
+                        <Loader2 className="h-3 w-3 shrink-0 animate-spin" />
+                        <span className="truncate">Sign in to Overleaf below.</span>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => void remoteAction({ type: "reload" })}
+                          disabled={remoteBusy}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-2.5 py-1 text-[10px] text-white/55 transition hover:border-white/25 hover:text-white disabled:opacity-40"
+                        >
+                          <RefreshCw className={`h-3 w-3 ${remoteBusy ? "animate-spin" : ""}`} /> Reload
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void closeRemoteBrowser()}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-2.5 py-1 text-[10px] text-white/55 transition hover:border-white/25 hover:text-white"
+                        >
+                          <X className="h-3 w-3" /> Close
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="relative overflow-hidden rounded-xl border border-white/10 bg-white/[.04]">
+                      {remoteSnapshot?.image ? (
+                        <img
+                          src={`data:image/jpeg;base64,${remoteSnapshot.image}`}
+                          alt="Overleaf sign-in browser"
+                          tabIndex={0}
+                          draggable={false}
+                          onKeyDown={handleRemoteKeyDown}
+                          onClick={handleRemoteClick}
+                          onPaste={(event) => {
+                            const text = event.clipboardData.getData("text");
+                            if (text) {
+                              event.preventDefault();
+                              void remoteAction({ type: "text", text, capture: false });
+                            }
+                          }}
+                          className="block w-full cursor-crosshair select-none outline-none ring-sky-300/40 focus:ring-2"
+                        />
+                      ) : (
+                        <div className="grid h-72 place-items-center text-xs text-white/40">
+                          <span className="inline-flex items-center gap-2">
+                            <Loader2 className="h-4 w-4 animate-spin" /> Loading Overleaf sign-in page…
+                          </span>
+                        </div>
+                      )}
+                      {(remoteBusy || startingRemote) && (
+                        <div className="pointer-events-none absolute inset-0 grid place-items-center bg-black/20">
+                          <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-black/70 px-3 py-1.5 text-[10px] text-white/70">
+                            <Loader2 className="h-3 w-3 animate-spin" /> Working…
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    <p className="mt-2 truncate font-mono text-[10px] text-white/35" title={remoteSnapshot?.url}>
+                      {remoteSnapshot?.url || "Loading Overleaf…"}
+                    </p>
+                    <p className="mt-1.5 text-[11px] leading-5 text-white/40">
+                      Click a field in the page, then type or press <kbd className="rounded bg-white/10 px-1">Ctrl+V</kbd> to paste.{" "}
+                      <kbd className="rounded bg-white/10 px-1">Tab</kbd> moves to the next field and{" "}
+                      <kbd className="rounded bg-white/10 px-1">Enter</kbd> submits. This panel closes automatically once you are signed in.
+                    </p>
+                  </div>
+                )}
+
+                {overleaf?.configured && remoteSupported && !remoteOpen && (
+                  <p className="mt-3 text-[11px] leading-5 text-white/35">
+                    The browser runs headlessly on the server and streams into this window, so sign-in works on EC2 too. Sign in once and the session is saved automatically.
+                  </p>
+                )}
+
+                {overleaf?.configured && browserSupported && !remoteSupported && (
                   <p className="mt-3 text-[11px] leading-5 text-white/35">
                     The login browser opens on the machine running the backend. Sign in there (2FA works normally); this panel updates automatically once the session is saved.
                   </p>
                 )}
 
-                {overleaf?.configured && !browserSupported && (
+                {overleaf?.configured && !browserSupported && !remoteSupported && (
                   <div className="mt-3 rounded-xl border border-amber-300/20 bg-amber-400/10 px-3.5 py-3 text-[11px] leading-5 text-amber-100/80">
                     <p className="mb-1 font-medium text-amber-200">No desktop display on this server</p>
                     <p>
-                      A backend running on EC2 cannot open a visible browser window. Run the login script on your computer, then upload the saved session file here.
+                      Run the login script on your computer, then upload the saved session file here.
                     </p>
                     <div className="mt-2 flex items-center gap-2">
                       <code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap rounded-lg border border-white/10 bg-black/35 px-2.5 py-2 font-mono text-[10px] text-white/60">
@@ -1173,6 +1546,16 @@ function SetupModal({
                     <p className="mt-2 text-white/40">
                       Then upload <code className="text-white/60">overleaf-resume-master/.auth/storage_state.json</code>.
                     </p>
+                  </div>
+                )}
+
+                {remoteError && (
+                  <div
+                    role="alert"
+                    className="mt-3 flex items-start gap-2.5 rounded-xl border border-rose-400/20 bg-rose-400/10 px-3.5 py-3 text-xs leading-5 text-rose-200"
+                  >
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span>{remoteError}</span>
                   </div>
                 )}
 

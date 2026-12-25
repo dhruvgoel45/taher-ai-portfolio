@@ -190,14 +190,14 @@ at `backend/data/applications.db` (gitignored; back this file up).
    mkdir -p .auth
    ```
 
-3. Save an Overleaf login session. If the backend runs locally on your Windows
-   PC, open **Setup → Open login browser** on `/login`; Playwright opens a
-   browser window, waits for you to finish signing in (2FA works normally), and
-   saves the session automatically. The panel updates as soon as the session is
-   valid.
+3. Save an Overleaf login session. Open **Setup → Sign in inside dashboard** on
+   `/login`. The server runs headless Chromium and streams the login page into
+   the Setup window, so this works on EC2 and local machines alike: click the
+   fields, type/paste your Overleaf credentials (2FA works normally), and the
+   session is saved automatically once you reach your projects. Restarting the
+   backend is not required.
 
-   A headless EC2 server cannot open a visible browser window. For EC2, either
-   run the login script on your Windows machine:
+   If you prefer a native browser window on your own PC, run:
 
    ```powershell
    overleaf-resume-master\.venv\Scripts\python.exe overleaf-resume-master\scripts\overleaf_login.py
@@ -211,6 +211,10 @@ at `backend/data/applications.db` (gitignored; back this file up).
      overleaf-resume-master\.auth\storage_state.json `
      ubuntu@<EC2_IP>:~/taher-ai-portfolio/overleaf-resume-master/.auth/storage_state.json
    ```
+
+   If the in-dashboard browser reports missing Chromium libraries on EC2, run
+   `.venv/bin/python -m playwright install --with-deps chromium` inside
+   `overleaf-resume-master` and restart the service.
 
 4. Restart the backend and refresh `/login`. The **Resume library** section
    lists Overleaf projects, lets you pull source files into
