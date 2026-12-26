@@ -190,12 +190,15 @@ at `backend/data/applications.db` (gitignored; back this file up).
    mkdir -p .auth
    ```
 
-3. Save an Overleaf login session. Open **Setup → Sign in inside dashboard** on
-   `/login`. The server runs headless Chromium and streams the login page into
-   the Setup window, so this works on EC2 and local machines alike: click the
-   fields, type/paste your Overleaf credentials (2FA works normally), and the
-   session is saved automatically once you reach your projects. Restarting the
-   backend is not required.
+3. Save an Overleaf login session. Open **Setup → Sign in in new tab** on
+   `/login`. A normal browser tab opens `/login/overleaf`, where the server's
+   headless Chromium login page is streamed full-size. Because the backend runs
+   on EC2, the Overleaf/Google page itself still renders in the server browser
+   (not your PC's browser), so it is a live view rather than a native Overleaf
+   page; click the fields, type/paste your credentials, and the session is saved
+   automatically once you reach your projects. The saved session is reused the
+   next time you reconnect, and closing the tab without signing in stops the
+   server browser. Restarting the backend is not required.
 
    If you prefer a native browser window on your own PC, run:
 
@@ -212,7 +215,7 @@ at `backend/data/applications.db` (gitignored; back this file up).
      ubuntu@<EC2_IP>:~/taher-ai-portfolio/overleaf-resume-master/.auth/storage_state.json
    ```
 
-   If the in-dashboard browser reports missing Chromium libraries on EC2, run
+   If the sign-in tab reports missing Chromium libraries on EC2, run
    `.venv/bin/python -m playwright install --with-deps chromium` inside
    `overleaf-resume-master` and restart the service.
 

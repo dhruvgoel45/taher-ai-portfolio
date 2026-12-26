@@ -188,11 +188,17 @@ class RemoteBrowser:
                 args=CHROMIUM_ARGS,
                 timeout=60000,
             )
-            self._context = await self._browser.new_context(
-                viewport=VIEWPORT,
-                device_scale_factor=1,
-                locale="en-US",
-            )
+            # Reuse the saved Overleaf session/cookies when available so the
+            # browser opens already signed in (or at least remembers accounts).
+            storage_state = str(config.STORAGE_STATE_PATH) if config.STORAGE_STATE_PATH.exists() else None
+            context_kwargs = {
+                "viewport": VIEWPORT,
+                "device_scale_factor": 1,
+                "locale": "en-US",
+            }
+            if storage_state:
+                context_kwargs["storage_state"] = storage_state
+            self._context = await self._browser.new_context(**context_kwargs)
             self._context.on("page", self._handle_page)
             page = await self._context.new_page()
             self._active = page

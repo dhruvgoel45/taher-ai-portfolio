@@ -65,6 +65,7 @@ type OverleafStatus = {
   browser_launch_supported?: boolean;
   remote_login_supported?: boolean;
   remote_login_active?: boolean;
+  remote_login_window?: boolean;
   login_log?: string;
 };
 type RemoteBrowserSnapshot = {
@@ -828,8 +829,10 @@ function SetupModal({
   const [uploading, setUploading] = useState(false);
   const [overleafNote, setOverleafNote] = useState<Toast | null>(null);
   const [loginRequested, setLoginRequested] = useState(false);
-  const [startingRemote, setStartingRemote] = useState(false);
   const [remoteOpen, setRemoteOpen] = useState(false);
+  const [newWindowOpen, setNewWindowOpen] = useState(false);
+  const newTabSeenActiveRef = useRef(false);
+  const newTabStartedAtRef = useRef(0);
   const [remoteSnapshot, setRemoteSnapshot] = useState<RemoteBrowserSnapshot | null>(null);
   const [remoteBusy, setRemoteBusy] = useState(false);
   const [remoteError, setRemoteError] = useState("");
@@ -846,7 +849,7 @@ function SetupModal({
       const status = await apiRequest<OverleafStatus>("/api/overleaf/status");
       setOverleaf(status);
       if (status.login_running) setLoginRequested(true);
-      if (status.remote_login_active) {
+      if (status.remote_login_active && !status.remote_login_window) {
         remoteOpenRef.current = true;
         setRemoteOpen(true);
       }
@@ -997,6 +1000,49 @@ function SetupModal({
   }, [remoteOpen, remoteSnapshot, refreshRemoteFrame]);
 
   useEffect(() => {
+    if (!newWindowOpen) return;
+    let active = true;
+    const check = async () => {
+      if (!active) return;
+      try {
+        const status = await apiRequest<OverleafStatus>("/api/overleaf/status");
+        if (!active) return;
+        setOverleaf(status);
+        if (status.logged_in) {
+          newTabSeenActiveRef.current = false;
+          setNewWindowOpen(false);
+          setOverleafNote({ tone: "success", text: "Overleaf connected. Your resume library is ready." });
+          onOverleafChanged();
+          return;
+        }
+        if (status.remote_login_active) {
+          newTabSeenActiveRef.current = true;
+          return;
+        }
+        // The sign-in tab closes the remote browser when it is closed without
+        // finishing. Only reset after it was seen active, or if it never
+        // started within a reasonable window (e.g. blocked/closed immediately).
+        if (newTabSeenActiveRef.current || Date.now() - newTabStartedAtRef.current > 20000) {
+          newTabSeenActiveRef.current = false;
+          setNewWindowOpen(false);
+          void loadOverleaf();
+        }
+      } catch (err) {
+        if (!active) return;
+        newTabSeenActiveRef.current = false;
+        setNewWindowOpen(false);
+        setOverleafNote({ tone: "error", text: errMessage(err) });
+      }
+    };
+    void check();
+    const timer = window.setInterval(() => void check(), 2000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [newWindowOpen, loadOverleaf, onOverleafChanged]);
+
+  useEffect(() => {
     if (!loginRequested) return;
     let active = true;
     const poll = async () => {
@@ -1063,27 +1109,13 @@ function SetupModal({
     }
   };
 
-  const startRemoteBrowser = async () => {
-    setStartingRemote(true);
+  const prepareRemoteLoginTab = () => {
     setRemoteError("");
     setOverleafNote(null);
     setLoginRequested(false);
-    clearRemoteRefreshTimer();
-    try {
-      const snap = await apiRequest<RemoteBrowserSnapshot>("/api/overleaf/browser/start", { method: "POST" });
-      if (snap.connected) {
-        applyRemoteSnapshot(snap);
-      } else {
-        remoteOpenRef.current = true;
-        setRemoteOpen(true);
-        setRemoteSnapshot(snap);
-      }
-    } catch (err) {
-      setRemoteError(errMessage(err));
-      void loadOverleaf();
-    } finally {
-      setStartingRemote(false);
-    }
+    newTabSeenActiveRef.current = false;
+    newTabStartedAtRef.current = Date.now();
+    setNewWindowOpen(true);
   };
 
   const executeRemoteAction = async (payload: RemoteActionPayload) => {
@@ -1212,9 +1244,10 @@ function SetupModal({
   const browserSupported = overleaf?.browser_launch_supported === true;
   const remoteSupported = overleaf?.remote_login_supported === true;
   const overleafConnected = Boolean(overleaf?.configured && overleaf?.logged_in);
+  const remoteWindowActive = Boolean(overleaf?.remote_login_active && overleaf?.remote_login_window);
   const waitingForBrowser = loginRequested && !overleafConnected;
   const remoteWaiting = remoteOpen && !overleafConnected;
-  const waitingForSignIn = waitingForBrowser || remoteWaiting || startingRemote;
+  const waitingForSignIn = waitingForBrowser || remoteWaiting || newWindowOpen;
 
   const copyToClipboard = async (text: string) => {
     try {
@@ -1378,25 +1411,39 @@ function SetupModal({
                 {overleaf?.configured && (
                   <div className="mt-4 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
                     {remoteSupported && (
-                      <button
-                        type="button"
-                        onClick={() => void startRemoteBrowser()}
-                        disabled={startingRemote || remoteOpen || waitingForBrowser || uploading}
-                        className="accent-gradient inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-xs font-medium text-bg transition duration-300 hover:scale-[1.03] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:scale-100"
+                      <a
+                        href="/login/overleaf"
+                        target="_blank"
+                        role="button"
+                        aria-disabled={remoteOpen || newWindowOpen || waitingForBrowser || uploading}
+                        onClick={(event) => {
+                          if (remoteOpen || newWindowOpen || waitingForBrowser || uploading) {
+                            event.preventDefault();
+                            return;
+                          }
+                          prepareRemoteLoginTab();
+                        }}
+                        className={`accent-gradient inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-xs font-medium text-bg transition duration-300 hover:scale-[1.03] ${
+                          remoteOpen || newWindowOpen || waitingForBrowser || uploading
+                            ? "pointer-events-none cursor-not-allowed opacity-45"
+                            : ""
+                        }`}
                       >
-                        {startingRemote || remoteWaiting ? (
+                        {remoteWaiting || newWindowOpen ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
                         ) : (
                           <ArrowUpRight className="h-3.5 w-3.5" />
                         )}
-                        {startingRemote
-                          ? "Opening browser…"
-                          : remoteWaiting
-                            ? "Signing in below…"
-                            : overleafConnected
-                              ? "Reconnect in dashboard"
-                              : "Sign in inside dashboard"}
-                      </button>
+                        {remoteWaiting
+                          ? "Signing in below…"
+                          : newWindowOpen
+                            ? "Sign-in tab open…"
+                            : remoteWindowActive
+                              ? "Reopen sign-in tab"
+                              : overleafConnected
+                                ? "Reconnect in new tab"
+                                : "Sign in in new tab"}
+                      </a>
                     )}
 
                     {browserSupported && (
@@ -1493,7 +1540,7 @@ function SetupModal({
                           </span>
                         </div>
                       )}
-                      {(remoteBusy || startingRemote) && (
+                      {remoteBusy && (
                         <div className="pointer-events-none absolute inset-0 grid place-items-center bg-black/20">
                           <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-black/70 px-3 py-1.5 text-[10px] text-white/70">
                             <Loader2 className="h-3 w-3 animate-spin" /> Working…
@@ -1513,9 +1560,20 @@ function SetupModal({
                   </div>
                 )}
 
-                {overleaf?.configured && remoteSupported && !remoteOpen && (
+                {newWindowOpen && (
+                  <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-sky-300/20 bg-sky-400/10 px-3.5 py-3 text-xs leading-5 text-sky-200">
+                    <Loader2 className="mt-0.5 h-4 w-4 shrink-0 animate-spin" />
+                    <span>
+                      Complete the Overleaf sign-in in the new tab that opened. This panel updates automatically once
+                      the session is saved.
+                    </span>
+                  </div>
+                )}
+
+                {overleaf?.configured && remoteSupported && !remoteOpen && !newWindowOpen && (
                   <p className="mt-3 text-[11px] leading-5 text-white/35">
-                    The browser runs headlessly on the server and streams into this window, so sign-in works on EC2 too. Sign in once and the session is saved automatically.
+                    Opens a new tab with a live browser running on the server, so Google/email sign-in works on EC2
+                    too. Your Overleaf session is saved automatically once you reach your projects.
                   </p>
                 )}
 
@@ -1817,6 +1875,8 @@ function Dashboard({ email, onLoggedOut }: { email: string; onLoggedOut: () => v
             <button
               type="button"
               onClick={() => setSetupOpen(true)}
+              aria-label="Admin setup"
+              title="Admin setup"
               className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-4 py-2 text-xs text-white/60 transition hover:border-[#89aacc]/50 hover:bg-white/[.04] hover:text-white"
             >
               <Settings className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Setup</span>

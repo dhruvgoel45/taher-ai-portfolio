@@ -567,6 +567,7 @@ OVERLEAF_SESSION_MAX_BYTES = 2 * 1024 * 1024
 # events. This works on headless EC2 because no desktop display is needed.
 _remote_browser_proc: asyncio.subprocess.Process | None = None
 _remote_browser_seq = 0
+_remote_browser_window_mode = False
 _remote_browser_locks: dict[int, asyncio.Lock] = {}
 REMOTE_BROWSER_MAX_LINE = 8 * 1024 * 1024
 
@@ -704,11 +705,13 @@ def _validate_project_id(project_id: str) -> str:
 async def overleaf_status(_: str = Depends(require_admin)) -> dict[str, Any]:
     login_state = _overleaf_login_state()
     base, python_bin, has_session = _overleaf_paths()
+    remote_active = _remote_browser_active()
     runtime: dict[str, Any] = {
         "login_running": login_state["running"],
         "browser_launch_supported": _display_available(),
         "remote_login_supported": bool(python_bin and (base / "scripts" / "remote_browser.py").is_file()),
-        "remote_login_active": _remote_browser_active(),
+        "remote_login_active": remote_active,
+        "remote_login_window": bool(remote_active and _remote_browser_window_mode),
     }
     if login_state["log_tail"]:
         runtime["login_log"] = login_state["log_tail"]
@@ -878,9 +881,10 @@ class OverleafBrowserActionPayload(BaseModel):
 
 
 async def _stop_remote_browser_locked() -> None:
-    global _remote_browser_proc
+    global _remote_browser_proc, _remote_browser_window_mode
     proc = _remote_browser_proc
     _remote_browser_proc = None
+    _remote_browser_window_mode = False
     if proc is None:
         return
     try:
@@ -1005,7 +1009,8 @@ async def _finalize_remote_snapshot_locked(data: dict[str, Any]) -> dict[str, An
 
 
 @router.post("/api/overleaf/browser/start")
-async def overleaf_browser_start(_: str = Depends(require_admin)) -> dict[str, Any]:
+async def overleaf_browser_start(window: bool = False, _: str = Depends(require_admin)) -> dict[str, Any]:
+    global _remote_browser_window_mode
     base, python_bin, _ = _overleaf_paths()
     script = base / "scripts" / "remote_browser.py"
     if python_bin is None or not script.is_file():
@@ -1020,11 +1025,14 @@ async def overleaf_browser_start(_: str = Depends(require_admin)) -> dict[str, A
         if _remote_browser_active():
             try:
                 data = await _remote_browser_request_locked({"cmd": "screenshot"})
+                _remote_browser_window_mode = window
             except HTTPException:
                 await _stop_remote_browser_locked()
+                _remote_browser_window_mode = window
                 data = await _launch_remote_browser_locked(base, python_bin, script)
         else:
             await _stop_remote_browser_locked()
+            _remote_browser_window_mode = window
             data = await _launch_remote_browser_locked(base, python_bin, script)
         if data.get("connected") and not data.get("image"):
             # Already signed in; no interactive panel needed.
